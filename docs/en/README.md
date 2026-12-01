@@ -1,8 +1,10 @@
 # Documentation
 
-English documentation. Russian version: [docs/ru](../ru/README.md).
+English documentation. Russian version is in [docs/ru](../ru/README.md).
 
-- [Monorepo structure](monorepo.md)
+- [Architecture](architecture.md)
+- [ADR](adr/README.md)
+- [Monorepo layout](monorepo.md)
 - [Databases](database.md)
-
-The project [README](../../README.md) and [TODO](../../TODO.md) are currently in Russian.
+- [Roadmap and TODO](../../TODO.md)
+- [Project README](../../README.md)

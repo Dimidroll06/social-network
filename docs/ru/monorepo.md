@@ -108,7 +108,9 @@ pnpm install          # зависимости
 pnpm dev              # turbo run dev
 pnpm build            # сборка всех пакетов
 pnpm check-types      # tsc --noEmit
-pnpm lint             # oxlint и eslint
+pnpm lint             # oxlint и eslint с --deny-warnings
+pnpm format:check     # prettier --check
+pnpm check            # lint + check-types + format:check
 ```
 
 Docker Compose:

@@ -1,0 +1,210 @@
+# Architecture
+
+**Language:** English · [Русский](../ru/architecture.md)
+
+This document describes how the system is built today and where it is heading. The decisions behind the architecture live in [ADR](adr/README.md). Directory layout is in [monorepo.md](monorepo.md), data schemas are in [database.md](database.md).
+
+## 1. Purpose and scope
+
+`social-network` is a learning SRE project: a Twitter-like social network. The goal is not product completeness but the full operations cycle: containers, Kubernetes, GitOps, CI/CD, observability, alerts, backups, and runbooks.
+
+In scope:
+
+- sign-up, authentication, profiles, and follows;
+- posts, likes, and the feed;
+- HTTP API for the browser;
+- PostgreSQL and RabbitMQ as data infrastructure;
+- container and Kubernetes operations.
+
+Out of scope for now:
+
+- realtime and WebSocket;
+- media and S3 — planned for M2;
+- recommendations, search, and full-text index;
+- mobile clients.
+
+Project constraints: one developer, one node, a local cluster, no public domain, and no external DNS. The target topology is a single-node VPS with k3s; in practice everything runs locally.
+
+## 2. C4 L1 — context
+
+```mermaid
+flowchart LR
+    user["User<br/>browser"]
+
+    subgraph system["social-network"]
+        web["web<br/>React + nginx"]
+        gateway["api-gateway<br/>NestJS"]
+        users["users-service<br/>NestJS"]
+        posts["posts-service<br/>NestJS"]
+        mq[("RabbitMQ")]
+        usersdb[("PostgreSQL<br/>users")]
+        postsdb[("PostgreSQL<br/>posts")]
+    end
+
+    user -->|"HTTP :8080"| web
+    web -->|"proxy /api"| gateway
+    gateway -->|"RPC users.*"| mq
+    gateway -->|"RPC posts.*"| mq
+    mq --> users
+    mq --> posts
+    users --> usersdb
+    posts --> postsdb
+```
+
+External actors and systems:
+
+- the user only talks to web;
+- the browser knows nothing about microservices or queues;
+- only the web port is published, and the API lives under the relative `/api` path.
+
+## 3. C4 L2 — containers
+
+```mermaid
+flowchart TB
+    subgraph frontend["frontend network"]
+        web["web<br/>nginx :8080<br/>SPA + /api proxy"]
+    end
+
+    subgraph backend["backend network (internal)"]
+        gateway["api-gateway<br/>HTTP :3001<br/>queue api-gateway"]
+        users["users-service<br/>queue users-service<br/>no HTTP port"]
+        posts["posts-service<br/>queue posts-service<br/>no HTTP port"]
+        mq[("RabbitMQ<br/>:5672")]
+        usersdb[("PostgreSQL<br/>users")]
+        postsdb[("PostgreSQL<br/>posts")]
+        migrator["migrator jobs<br/>prisma migrate deploy"]
+    end
+
+    browser["Browser"] --> web
+    web -->|"/api"| gateway
+    gateway -->|"users.ping<br/>users.readiness"| mq
+    gateway -->|"posts.ping<br/>posts.readiness"| mq
+    mq --> users
+    mq --> posts
+    users --> usersdb
+    posts --> postsdb
+    migrator --> usersdb
+    migrator --> postsdb
+```
+
+| Container       | Responsibility                                         | Interfaces           | Data                      |
+| --------------- | ------------------------------------------------------ | -------------------- | ------------------------- |
+| `web`           | SPA, static files, `/api` proxy                        | HTTP :8080           | none                      |
+| `api-gateway`   | single public API entry, validation, auth, aggregation | HTTP :3001, RabbitMQ | none                      |
+| `users-service` | users, auth, profiles, follows                         | RabbitMQ, `users.*`  | PostgreSQL `users`        |
+| `posts-service` | posts, likes, feed                                     | RabbitMQ, `posts.*`  | PostgreSQL `posts`        |
+| `RabbitMQ`      | RPC transport and future events                        | AMQP :5672           | queues                    |
+| `PostgreSQL`    | service storage                                        | SQL :5432            | two independent databases |
+
+Shared code lives in `packages/contracts`: queue names, RPC patterns, and message types. It contains no business logic and no data models.
+
+## 4. Flows
+
+### 4.1 HTTP request
+
+1. The browser calls `http://localhost:8080/api/...`.
+2. nginx serves static files or proxies `/api` to `api-gateway:3001`.
+3. The gateway validates the request, checks the JWT, and turns it into an RPC call.
+4. RabbitMQ delivers the message to the target service queue.
+5. The service reads or writes its PostgreSQL and returns a response.
+6. The gateway assembles the response and returns JSON.
+
+### 4.2 Readiness check
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant W as web/nginx
+    participant G as api-gateway
+    participant Q as RabbitMQ
+    participant S as users-service
+    participant DB as PostgreSQL
+
+    B->>W: GET /api/health/ready
+    W->>G: proxy /health/ready
+    G->>Q: users.readiness
+    Q->>S: deliver
+    S->>DB: SELECT 1
+    DB-->>S: ok
+    S-->>Q: response
+    Q-->>G: response
+    G-->>W: 200 + checks
+    W-->>B: JSON
+```
+
+`GET /health/services` checks service availability through ping. `GET /health/ready` also checks the database and returns `503` when at least one service is not ready. The check timeout is 3 seconds.
+
+### 4.3 Asynchronous events
+
+In M1 likes and counters are planned to move to an outbox: the service writes an event to its database in the same transaction as the change and a separate worker publishes it. This removes the dual write to the database and the queue and enables redelivery.
+
+## 5. Data ownership
+
+- Each service has its own database and its own Prisma schema.
+- There are no cross-service JOINs and no foreign keys between databases.
+- Identifiers are UUIDv7, generated by the application.
+- `posts` stores `user_id` as a UUID without an FK. Referential integrity is the application's responsibility.
+- Denormalized counters are recalculated from the source of truth.
+- Shared data travels through RPC or events, never through a shared table.
+
+## 6. Deployment
+
+Today:
+
+- Docker Compose from `compose.yaml` and `deploy/compose/*`;
+- `frontend` and `backend` networks, with `backend` declared `internal`;
+- migrations run as separate job containers before services start;
+- images are built from `Dockerfile.nest` and `Dockerfile.vite`.
+
+Target state:
+
+- k3s or kind/k3d locally;
+- an umbrella Helm chart for our services and third-party components;
+- Kustomize `base` and `overlays/dev|prod` for environment differences;
+- ArgoCD syncs the overlays and installs third-party charts as separate Applications;
+- secrets through External Secrets, never in values;
+- migrations as a Job with an ArgoCD PreSync hook.
+
+See [ADR 0006](adr/0006-helm-kustomize-gitops.md) and [monorepo.md](monorepo.md) for details.
+
+## 7. Reliability and observability
+
+Already in place:
+
+- graceful shutdown in Nest services;
+- health and readiness over RabbitMQ;
+- durable queues and acknowledgements (`noAck: false`);
+- prefetch limit (`prefetchCount: 10`);
+- PostgreSQL and RabbitMQ healthchecks in Compose.
+
+Planned:
+
+- structured JSON logs (pino) with `request_id` and `correlation_id` propagated over RPC;
+- OpenTelemetry: traces, metrics, logs, with a Collector as the gateway;
+- HTTP health endpoints for users/posts to back Kubernetes probes;
+- timeouts, retries, and a circuit breaker for RPC;
+- SLOs and alerts with `runbook_url`.
+
+## 8. Security
+
+- Only web is exposed; `backend` is an internal network.
+- Secrets come from env and are not stored in Git.
+- Own JWT is planned: short-lived access, rotating refresh.
+- Passwords use argon2id.
+- The gateway owns CORS, rate limiting, and a unified error format.
+- In Kubernetes: default-deny NetworkPolicy, PodSecurity restricted, minimal RBAC.
+
+## 9. Trade-offs
+
+- RPC over RabbitMQ is simpler to operate than HTTP calls but gives weak error typing and demands contract discipline.
+- A single gateway is a simple entry point and a single point of failure. That is acceptable for now: few services, learning load.
+- A database per service complicates reporting and consistency but enforces boundaries and prepares for independent scaling.
+- A monorepo speeds up contract changes but will require package ownership discipline over time.
+- Compose stays the main local scenario while Kubernetes is the target. The gap between them must be controlled.
+
+## 10. Related documents
+
+- [ADR](adr/README.md)
+- [Monorepo layout](monorepo.md)
+- [Databases](database.md)
+- [Roadmap](../../TODO.md)

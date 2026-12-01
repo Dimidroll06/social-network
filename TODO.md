@@ -28,9 +28,9 @@
 - [x] `.env.example` и разнесение переменных по compose-файлам.
 - [x] Graceful shutdown в Nest-сервисах.
 - [x] `docs/ru` и `docs/en`: структура монорепо и схемы БД на двух языках, ссылки из README.
-- [ ] `docs/architecture.md`: C4 L1–L2, mermaid-диаграммы, границы сервисов и потоков.
-- [ ] ADR: шаблон в `docs/adr/` и первые решения — монорепо, RPC через RabbitMQ, Prisma на сервис, контракты в общем пакете.
-- [ ] Усилить качество кода: commitlint, conventional commits, husky и lint-staged. oxlint и prettier уже есть, но не enforced.
+- [x] `docs/ru/architecture.md` и `docs/en/architecture.md`: C4 L1–L2, mermaid-диаграммы, границы сервисов и потоков.
+- [x] ADR: шаблон, индекс и первые решения — монорепо, RPC через RabbitMQ, Prisma на сервис, контракты, gateway, Helm/Kustomize, JWT.
+- [x] Усилить качество кода: commitlint, conventional commits, husky и lint-staged. oxlint и prettier enforced.
 - [ ] Конфигурация через `@nestjs/config` и zod-схемы вместо прямого `process.env`.
 - [ ] Структурные JSON-логи (pino), `request_id` и `correlation_id` с пробросом в RPC.
 - [ ] HTTP health-эндпоинты для users/posts через `@nestjs/terminus` под liveness и readiness Kubernetes.
@@ -143,15 +143,15 @@ DoD: человек без контекста за 10 минут понимае�
 
 ## Порядок работ
 
-| Этап | Результат | Размер |
-|---|---|---|
-| M0 | Рабочая база и зелёный CI | S |
-| M1 | Демонстрируемый продукт | L |
-| M2 | S3 и медиа | M |
-| M3 | Приложение в Kubernetes | L |
-| M4 | GitOps и пайплайны | M |
-| M5 | Метрики, логи, трейсы, алерты, SLO | L |
-| M6 | Ранбуки, бэкапы, chaos, безопасность | L |
-| M7 | Документация и демо | M |
+| Этап | Результат                            | Размер |
+| ---- | ------------------------------------ | ------ |
+| M0   | Рабочая база и зелёный CI            | S      |
+| M1   | Демонстрируемый продукт              | L      |
+| M2   | S3 и медиа                           | M      |
+| M3   | Приложение в Kubernetes              | L      |
+| M4   | GitOps и пайплайны                   | M      |
+| M5   | Метрики, логи, трейсы, алерты, SLO   | L      |
+| M6   | Ранбуки, бэкапы, chaos, безопасность | L      |
+| M7   | Документация и демо                  | M      |
 
 M2 можно отложить и стартовать M3 сразу после M1. Для SRE-портфолио M3–M6 дают больше, чем полнота продукта. M6 без M5 бессмысленна, порядок не менять.
