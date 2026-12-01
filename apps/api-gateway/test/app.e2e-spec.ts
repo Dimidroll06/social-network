@@ -24,6 +24,8 @@ describe('AppController (e2e)', () => {
 
   it('/ (GET)', async () => {
     expect.hasAssertions();
-    await request(app.getHttpServer()).get('/').expect(HTTP_STATUS_OK).expect('Hello World!');
+    const response = await request(app.getHttpServer()).get('/').expect(HTTP_STATUS_OK);
+
+    expect(response.text).toBe('Hello World!');
   });
 });
