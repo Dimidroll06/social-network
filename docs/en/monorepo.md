@@ -1,0 +1,133 @@
+# Monorepo structure
+
+**Language:** English · [Русский](../ru/monorepo.md)
+
+pnpm workspaces with Turborepo. Applications live in `apps/`, shared code in `packages/`. Infrastructure and documentation are kept separately.
+
+```text
+social-network/
+├── apps/
+│   ├── web/                  React + Vite, static files served by nginx
+│   ├── api-gateway/          HTTP entry point, RPC client for services
+│   ├── users-service/        users, auth, profiles (RPC)
+│   └── posts-service/        posts and likes (RPC)
+├── packages/
+│   └── contracts/            queues, RPC patterns, shared types
+├── deploy/
+│   ├── compose/              infra, backend, frontend, networks
+│   └── nginx/                nginx config for web
+├── infra/                    (planned) Kubernetes and GitOps
+│   ├── helm/social-network/  umbrella chart: templates and service values
+│   ├── kustomize/base/       helmCharts and shared resources
+│   ├── kustomize/overlays/   dev and prod
+│   └── argocd/               app-of-apps, ApplicationSet
+├── docs/                     architecture, database, ADRs, runbooks
+├── compose.yaml              include for deploy/compose/*
+├── Dockerfile.nest           shared image for Nest services
+├── Dockerfile.vite           web image
+├── turbo.json                task graph and cache
+├── pnpm-workspace.yaml       workspace package list
+└── TODO.md                   roadmap
+```
+
+## Applications
+
+### web
+
+- Stack: React 19, Vite, TypeScript, ESLint.
+- Served by nginx. SPA fallback to `index.html`, assets cached for a year.
+- API requests go to the relative `/api` path, nginx proxies them to api-gateway.
+- Container port: `8080`. Published through `WEB_PORT`, default `8080`.
+
+### api-gateway
+
+- Stack: NestJS, HTTP plus RabbitMQ transport.
+- The only service exposed to the outside. Validation, auth, rate limiting, response aggregation.
+- Health: `GET /health/services`, `GET /health/ready`.
+- Port: `3001`. Queue: `api-gateway`.
+
+### users-service
+
+- Stack: NestJS, Prisma, PostgreSQL `users`.
+- Owns users, authentication, and profiles.
+- Queue: `users-service`. RPC patterns: `users.ping`, `users.readiness`.
+- Owns its database and never reads other services' tables.
+
+### posts-service
+
+- Stack: NestJS, Prisma, PostgreSQL `posts`.
+- Owns posts, likes, and the feed.
+- Queue: `posts-service`. RPC patterns: `posts.ping`, `posts.readiness`.
+- Owns its database. User references are stored as UUIDs without foreign keys.
+
+## Shared package
+
+`@social-network/contracts` is the single source of truth for inter-service communication.
+
+- `common.ts`: `QUEUES`, ping/readiness types, `RpcMessage`.
+- `users.ts`: `USERS_SERVICE`, `UsersPatterns`, `UsersMessages`.
+- `posts.ts`: `POSTS_SERVICE`, `PostsPatterns`, `PostsMessages`.
+
+Rule: change a contract, change the package and both ends. Services do not import each other's code.
+
+## Kubernetes: Helm + Kustomize
+
+The split is simple: Helm templates resources, Kustomize describes environments.
+
+- `infra/helm/social-network` — umbrella chart for the applications. Shared Deployment, Service, Ingress, HPA, PDB, and ServiceMonitor templates plus per-service values.
+- `infra/kustomize/base` — inflates the umbrella chart through `helmCharts` and adds shared resources.
+- `infra/kustomize/overlays/dev` — MinIO in the cluster, one replica, local hosts.
+- `infra/kustomize/overlays/prod` — external S3, replicas, resources, different image tags.
+- `infra/argocd` — app-of-apps and ApplicationSet pointing at the overlays.
+
+Rule: Helm values contain shared defaults only. Anything that differs between environments is set by kustomize patches: replicas, resources, ingress hosts, image tags, S3 endpoint.
+
+Third-party components (ingress-nginx, cert-manager, CloudNativePG, RabbitMQ, kube-prometheus-stack, Loki, Tempo, ArgoCD) are installed from Helm charts through separate ArgoCD Applications.
+
+ArgoCD builds the overlays with `kustomize.buildOptions: --enable-helm`. Database migrations run as a separate Job with an ArgoCD PreSync hook. Helm hooks are not used.
+
+Local check:
+
+```bash
+kustomize build --enable-helm infra/kustomize/overlays/dev
+kubectl apply -k infra/kustomize/overlays/dev
+```
+
+## Boundaries
+
+- The browser talks only to web and api-gateway.
+- api-gateway is the only component that knows both HTTP and RPC.
+- users-service and posts-service have no HTTP port. RabbitMQ only.
+- Each service owns its database. No cross-service JOINs or foreign keys.
+- Shared types live in `packages/contracts`, shared business models do not.
+
+## Commands
+
+```bash
+pnpm install          # dependencies
+pnpm dev              # turbo run dev
+pnpm build            # build all packages
+pnpm check-types      # tsc --noEmit
+pnpm lint             # oxlint and eslint
+```
+
+Docker Compose:
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+After startup, web is available at `http://localhost:8080`, API through `http://localhost:8080/api`.
+
+## Docker images
+
+`Dockerfile.nest` builds any Nest service with `--build-arg SERVICE_NAME=<name>`:
+
+1. `pruner` — `turbo prune` keeps only the target service and its dependencies.
+2. `installer` — installs dependencies from the trimmed lockfile and builds.
+3. `production` — `pnpm prune --prod`.
+4. `migrator` — target for `prisma migrate deploy`.
+5. `runner` — final image, non-root user, only `dist` and production dependencies.
+
+`Dockerfile.vite` builds web and places static files into `nginx-unprivileged`.

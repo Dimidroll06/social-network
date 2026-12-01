@@ -1,0 +1,133 @@
+# Структура монорепо
+
+**Язык:** Русский · [English](../en/monorepo.md)
+
+Репозиторий на pnpm workspaces, сборка и кэш через Turborepo. Приложения лежат в `apps/`, общий код — в `packages/`. Инфраструктура и документация вынесены отдельно.
+
+```text
+social-network/
+├── apps/
+│   ├── web/                  React + Vite, статика через nginx
+│   ├── api-gateway/          HTTP-точка входа, RPC-клиент к сервисам
+│   ├── users-service/        пользователи, auth, профили (RPC)
+│   └── posts-service/        посты и лайки (RPC)
+├── packages/
+│   └── contracts/            очереди, RPC-паттерны, общие типы
+├── deploy/
+│   ├── compose/              infra, backend, frontend, networks
+│   └── nginx/                конфиг nginx для web
+├── infra/                    (планируется) Kubernetes и GitOps
+│   ├── helm/social-network/  umbrella-чарт: шаблоны и values сервисов
+│   ├── kustomize/base/       helmCharts и общие ресурсы
+│   ├── kustomize/overlays/   dev и prod
+│   └── argocd/               app-of-apps, ApplicationSet
+├── docs/                     архитектура, БД, ADR, ранбуки
+├── compose.yaml              include для deploy/compose/*
+├── Dockerfile.nest           общий образ для Nest-сервисов
+├── Dockerfile.vite           образ web
+├── turbo.json                граф задач и кэш
+├── pnpm-workspace.yaml       список workspace-пакетов
+└── TODO.md                   дорожная карта
+```
+
+## Приложения
+
+### web
+
+- Стек: React 19, Vite, TypeScript, ESLint.
+- Отдаётся nginx. SPA fallback на `index.html`, ассеты кэшируются на год.
+- Запросы к API идут на относительный `/api`, nginx проксирует их в api-gateway.
+- Порт контейнера: `8080`. Наружу публикуется через `WEB_PORT`, по умолчанию `8080`.
+
+### api-gateway
+
+- Стек: NestJS, HTTP + RabbitMQ-транспорт.
+- Единственный сервис, который смотрит наружу. Валидация, auth, rate limiting, агрегация ответов.
+- Health: `GET /health/services`, `GET /health/ready`.
+- Порт: `3001`. Очередь: `api-gateway`.
+
+### users-service
+
+- Стек: NestJS, Prisma, PostgreSQL `users`.
+- Отвечает за пользователей, аутентификацию и профили.
+- Очередь: `users-service`. RPC-паттерны: `users.ping`, `users.readiness`.
+- Своя БД, чужие таблицы не читает.
+
+### posts-service
+
+- Стек: NestJS, Prisma, PostgreSQL `posts`.
+- Отвечает за посты, лайки и ленту.
+- Очередь: `posts-service`. RPC-паттерны: `posts.ping`, `posts.readiness`.
+- Своя БД, ссылки на пользователей хранит как UUID без внешнего ключа.
+
+## Общий пакет
+
+`@social-network/contracts` — единственный источник истины по межсервисному общению.
+
+- `common.ts`: `QUEUES`, типы ping/readiness, `RpcMessage`.
+- `users.ts`: `USERS_SERVICE`, `UsersPatterns`, `UsersMessages`.
+- `posts.ts`: `POSTS_SERVICE`, `PostsPatterns`, `PostsMessages`.
+
+Правило: меняешь контракт — меняешь пакет и оба конца. Сервисы не импортируют код друг друга.
+
+## Kubernetes: Helm + Kustomize
+
+Разделение простое: Helm шаблонизирует, Kustomize описывает окружения.
+
+- `infra/helm/social-network` — umbrella-чарт приложений. Общие шаблоны Deployment, Service, Ingress, HPA, PDB, ServiceMonitor и values на каждый сервис.
+- `infra/kustomize/base` — инфлирует umbrella-чарт через `helmCharts` и добавляет общие ресурсы.
+- `infra/kustomize/overlays/dev` — MinIO в кластере, один реплей, локальные хосты.
+- `infra/kustomize/overlays/prod` — внешний S3, реплики, ресурсы, другие теги образов.
+- `infra/argocd` — app-of-apps и ApplicationSet, которые указывают на overlays.
+
+Правило: Helm values содержат только общее. Всё, что отличается между окружениями, задаётся kustomize-патчами: реплики, ресурсы, ingress-хосты, image-теги, S3-endpoint.
+
+Сторонние компоненты (ingress-nginx, cert-manager, CloudNativePG, RabbitMQ, kube-prometheus-stack, Loki, Tempo, ArgoCD) ставятся Helm-чартами через отдельные ArgoCD Applications.
+
+ArgoCD собирает overlays с `kustomize.buildOptions: --enable-helm`. Миграции БД — отдельный Job с ArgoCD PreSync hook, Helm-хуки не используются.
+
+Локальная проверка:
+
+```bash
+kustomize build --enable-helm infra/kustomize/overlays/dev
+kubectl apply -k infra/kustomize/overlays/dev
+```
+
+## Границы
+
+- Браузер общается только с web и api-gateway.
+- api-gateway — единственный, кто знает про HTTP и RPC одновременно.
+- users-service и posts-service не имеют HTTP-порта. Только RabbitMQ.
+- Каждый сервис владеет своей БД. Кросс-сервисных JOIN и внешних ключей нет.
+- Общие типы живут в `packages/contracts`, общие бизнес-модели — нет.
+
+## Команды
+
+```bash
+pnpm install          # зависимости
+pnpm dev              # turbo run dev
+pnpm build            # сборка всех пакетов
+pnpm check-types      # tsc --noEmit
+pnpm lint             # oxlint и eslint
+```
+
+Docker Compose:
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+После старта web доступен на `http://localhost:8080`, API — через `http://localhost:8080/api`.
+
+## Docker-образы
+
+`Dockerfile.nest` собирает любой Nest-сервис через `--build-arg SERVICE_NAME=<name>`:
+
+1. `pruner` — `turbo prune` оставляет только нужный сервис и его зависимости.
+2. `installer` — установка зависимостей по урезанному lockfile и сборка.
+3. `production` — `pnpm prune --prod`.
+4. `migrator` — цель для `prisma migrate deploy`.
+5. `runner` — финальный образ, non-root пользователь, только `dist` и prod-зависимости.
+
+`Dockerfile.vite` собирает web и кладёт статику в `nginx-unprivileged`.
