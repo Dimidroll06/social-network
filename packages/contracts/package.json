@@ -11,6 +11,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check-types": "tsc --noEmit",
+    "lint": "oxlint --type-aware --deny-warnings --report-unused-disable-directives src/",
+    "lint:fix": "oxlint --type-aware --deny-warnings --report-unused-disable-directives --fix src/",
     "dev": "tsc -p tsconfig.json --watch"
   },
   "devDependencies": {

@@ -1,0 +1,75 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "node", "jest"],
+  "env": {
+    "builtin": true,
+    "node": true,
+    "jest": true
+  },
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "pedantic": "error",
+    "perf": "error",
+    "style": "error"
+  },
+  "options": {
+    "typeAware": true,
+    "denyWarnings": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "rules": {
+    "eslint/no-console": "error",
+    "eslint/no-debugger": "error",
+    "eslint/eqeqeq": "error",
+    "eslint/new-cap": "off",
+    "eslint/sort-imports": [
+      "error",
+      {
+        "ignoreCase": true,
+        "ignoreDeclarationSort": true,
+        "ignoreMemberSort": false,
+        "allowSeparatedGroups": true
+      }
+    ],
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/consistent-type-imports": ["error", { "fixStyle": "inline-type-imports" }],
+    "typescript/no-extraneous-class": ["error", { "allowWithDecorator": true }],
+    "typescript/explicit-function-return-type": [
+      "error",
+      {
+        "allowExpressions": true,
+        "allowTypedFunctionExpressions": true,
+        "allowHigherOrderFunctions": true
+      }
+    ],
+    "typescript/prefer-readonly-parameter-types": "off",
+    "typescript/no-unsafe-class-instance-assignment": "off",
+    "typescript/strict-boolean-expressions": "error",
+    "import/no-cycle": "error",
+    "import/no-default-export": "error",
+    "import/no-named-export": "off",
+    "import/prefer-default-export": "off",
+    "import/consistent-type-specifier-style": "off",
+    "import/group-exports": "off",
+    "typescript/parameter-properties": "off",
+    "jest/no-hooks": "off",
+    "jest/prefer-importing-jest-globals": "off",
+    "eslint/one-var": "off",
+    "eslint/func-style": ["error", "declaration", { "allowArrowFunctions": true }],
+    "unicorn/filename-case": "off",
+    "unicorn/prefer-top-level-await": "off"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.spec.ts", "**/*.e2e-spec.ts", "**/test/**/*.ts"],
+      "rules": {
+        "eslint/init-declarations": "off",
+        "jest/prefer-lowercase-title": "off",
+        "max-lines-per-function": "off",
+        "max-statements": "off"
+      }
+    }
+  ]
+}

@@ -1,9 +1,9 @@
 packages:
-  - 'apps/*'
-  - 'packages/*'
+  - "apps/*"
+  - "packages/*"
 allowBuilds:
-  '@parcel/watcher': true
-  '@prisma/engines': true
+  "@parcel/watcher": true
+  "@prisma/engines": true
   prisma: true
 minimumReleaseAgeExclude:
-  - '@nestjs/microservices@12.6.3'
+  - "@nestjs/microservices@12.6.3"
