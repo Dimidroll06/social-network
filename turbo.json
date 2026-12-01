@@ -10,13 +10,13 @@
       "env": ["VITE_*"]
     },
     "check-types": {
-      "dependsOn": ["^check-types", "db:generate"]
+      "dependsOn": ["^build", "db:generate"]
     },
     "lint": {
-      "dependsOn": ["^lint", "db:generate"]
+      "dependsOn": ["^build", "db:generate"]
     },
     "lint:fix": {
-      "dependsOn": ["^lint:fix", "db:generate"],
+      "dependsOn": ["^build", "db:generate"],
       "cache": false
     },
     "dev": {
