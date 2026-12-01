@@ -31,7 +31,7 @@
 - [x] `docs/ru/architecture.md` и `docs/en/architecture.md`: C4 L1–L2, mermaid-диаграммы, границы сервисов и потоков.
 - [x] ADR: шаблон, индекс и первые решения — монорепо, RPC через RabbitMQ, Prisma на сервис, контракты, gateway, Helm/Kustomize, JWT.
 - [x] Усилить качество кода: commitlint, conventional commits, husky и lint-staged. oxlint и prettier enforced.
-- [ ] Конфигурация через `@nestjs/config` и zod-схемы вместо прямого `process.env`.
+- [x] Конфигурация через `@nestjs/config` и zod-схемы вместо прямого `process.env`.
 - [ ] Структурные JSON-логи (pino), `request_id` и `correlation_id` с пробросом в RPC.
 - [ ] HTTP health-эндпоинты для users/posts через `@nestjs/terminus` под liveness и readiness Kubernetes.
 - [ ] Базовый GitLab CI: lint, typecheck, unit, build. Пока без деплоя.

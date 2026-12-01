@@ -1,33 +1,45 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { POSTS_SERVICE, QUEUES, USERS_SERVICE } from '@social-network/contracts';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { type Env, envSchema } from './config/env';
 import { HealthController } from './health.controller';
-
-const RABBITMQ_URL = process.env.RABBITMQ_URL ?? 'amqp://guest:guest@localhost:5672';
 
 @Module({
   controllers: [AppController, HealthController],
   imports: [
-    ClientsModule.register([
+    ConfigModule.forRoot({
+      cache: true,
+      envFilePath: ['.env', '../../.env'],
+      isGlobal: true,
+      validationSchema: envSchema,
+    }),
+    ClientsModule.registerAsync([
       {
+        inject: [ConfigService],
         name: USERS_SERVICE,
-        options: {
-          queue: QUEUES.users,
-          queueOptions: { durable: true },
-          urls: [RABBITMQ_URL],
-        },
-        transport: Transport.RMQ,
+        useFactory: (config: ConfigService<Env, true>) => ({
+          options: {
+            queue: QUEUES.users,
+            queueOptions: { durable: true },
+            urls: [config.get('RABBITMQ_URL', { infer: true })],
+          },
+          transport: Transport.RMQ,
+        }),
       },
       {
+        inject: [ConfigService],
         name: POSTS_SERVICE,
-        options: {
-          queue: QUEUES.posts,
-          queueOptions: { durable: true },
-          urls: [RABBITMQ_URL],
-        },
-        transport: Transport.RMQ,
+        useFactory: (config: ConfigService<Env, true>) => ({
+          options: {
+            queue: QUEUES.posts,
+            queueOptions: { durable: true },
+            urls: [config.get('RABBITMQ_URL', { infer: true })],
+          },
+          transport: Transport.RMQ,
+        }),
       },
     ]),
   ],
