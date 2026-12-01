@@ -36,7 +36,7 @@
 - [ ] HTTP health-эндпоинты для users/posts через `@nestjs/terminus` под liveness и readiness Kubernetes.
 - [ ] Базовый GitLab CI: lint, typecheck, unit, build. Пока без деплоя.
 - [ ] Тесты: unit в сервисах, e2e через testcontainers, проверки контрактов в `packages/contracts`.
-- [ ] Makefile или turbo-таски: `make dev`, `make test`, `make migrate`, `make up`.
+- [x] Makefile или turbo-таски: `make dev`, `make test`, `make migrate`, `make up`.
 
 DoD: свежий клон поднимается одной командой, пайплайн зелёный, любой сервис отвечает на health-проверки.
 

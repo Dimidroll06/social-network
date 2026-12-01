@@ -103,6 +103,30 @@ kubectl apply -k infra/kustomize/overlays/dev
 
 ## Commands
 
+The Makefile is the main entry point, `make help` lists targets.
+
+```bash
+make up               # build and start the stack in Docker
+make down             # stop and remove containers
+make logs             # logs, SERVICE=web for a single service
+make shell SERVICE=api-gateway
+make health           # /api/health/ready
+make check            # lint + check-types + format:check
+make test             # unit tests
+make test-e2e         # e2e tests
+make migrate          # prisma migrate deploy in containers
+```
+
+Local development:
+
+```bash
+make dev              # infrastructure in Docker + pnpm dev
+```
+
+`make dev` uses `deploy/compose/dev.yaml`: it publishes Postgres on 5433/5434 and RabbitMQ on 5672, and writes `apps/*/.env` with separate `DATABASE_URL` values. A plain `docker compose up` does not include this file.
+
+The same commands without the Makefile:
+
 ```bash
 pnpm install          # dependencies
 pnpm dev              # turbo run dev
@@ -111,13 +135,6 @@ pnpm check-types      # tsc --noEmit
 pnpm lint             # oxlint and eslint with --deny-warnings
 pnpm format:check     # prettier --check
 pnpm check            # lint + check-types + format:check
-```
-
-Docker Compose:
-
-```bash
-cp .env.example .env
-docker compose up --build
 ```
 
 After startup, web is available at `http://localhost:8080`, API through `http://localhost:8080/api`.

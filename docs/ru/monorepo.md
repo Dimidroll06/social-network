@@ -103,6 +103,30 @@ kubectl apply -k infra/kustomize/overlays/dev
 
 ## Команды
 
+Makefile — основной вход, `make help` показывает цели.
+
+```bash
+make up               # собрать и запустить стек в Docker
+make down             # остановить и удалить контейнеры
+make logs             # логи, SERVICE=web для одного сервиса
+make shell SERVICE=api-gateway
+make health           # /api/health/ready
+make check            # lint + check-types + format:check
+make test             # unit-тесты
+make test-e2e         # e2e-тесты
+make migrate          # prisma migrate deploy в контейнерах
+```
+
+Локальная разработка:
+
+```bash
+make dev              # инфраструктура в Docker + pnpm dev
+```
+
+`make dev` использует `deploy/compose/dev.yaml`: публикует Postgres на 5433/5434 и RabbitMQ на 5672, пишет `apps/*/.env` с отдельными `DATABASE_URL`. Обычный `docker compose up` этот файл не подключает.
+
+Те же команды без Makefile:
+
 ```bash
 pnpm install          # зависимости
 pnpm dev              # turbo run dev
@@ -111,13 +135,6 @@ pnpm check-types      # tsc --noEmit
 pnpm lint             # oxlint и eslint с --deny-warnings
 pnpm format:check     # prettier --check
 pnpm check            # lint + check-types + format:check
-```
-
-Docker Compose:
-
-```bash
-cp .env.example .env
-docker compose up --build
 ```
 
 После старта web доступен на `http://localhost:8080`, API — через `http://localhost:8080/api`.

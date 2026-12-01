@@ -24,11 +24,10 @@
 
 ## Быстрый старт
 
-Нужен Docker с Compose.
+Нужны Docker с Compose и GNU Make. `make up` сам создаст `.env` из `.env.example`.
 
 ```bash
-cp .env.example .env
-docker compose up --build
+make up
 ```
 
 Web: `http://localhost:8080`. API идёт через тот же nginx по пути `/api`.
@@ -36,11 +35,30 @@ Web: `http://localhost:8080`. API идёт через тот же nginx по п�
 Проверка состояния API:
 
 ```bash
-curl http://localhost:8080/api/health/services
-curl http://localhost:8080/api/health/ready
+make health
 ```
 
+Остановка:
+
+```bash
+make down
+```
+
+`make help` показывает все цели. `COMPOSE` можно переопределить, если используется `docker-compose`.
+
 ## Разработка
+
+```bash
+make install      # pnpm install
+make dev          # инфраструктура в Docker + pnpm dev
+make check        # lint + check-types + format:check
+make test         # unit-тесты
+make test-e2e     # e2e-тесты
+```
+
+`make dev` поднимает Postgres и RabbitMQ через `deploy/compose/dev.yaml`, публикует порты 5433, 5434 и 5672 и пишет отдельные `.env` в `apps/users-service`, `apps/posts-service` и `apps/web`. Затем запускается `pnpm dev` в watch-режиме.
+
+Те же команды без Makefile:
 
 ```bash
 pnpm install
