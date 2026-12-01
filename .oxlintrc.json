@@ -6,6 +6,7 @@
     "node": true,
     "jest": true
   },
+  "ignorePatterns": ["apps/web/**", "commitlint.config.js", "lint-staged.config.mjs"],
   "categories": {
     "correctness": "error",
     "suspicious": "error",
