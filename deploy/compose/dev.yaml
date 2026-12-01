@@ -1,0 +1,11 @@
+services:
+  users-db:
+    ports:
+      - "${USERS_DB_PORT:-5433}:5432"
+  posts-db:
+    ports:
+      - "${POSTS_DB_PORT:-5434}:5432"
+  rabbitmq:
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
