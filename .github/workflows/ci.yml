@@ -67,8 +67,11 @@ jobs:
       - name: Format
         run: pnpm format:check
 
-      - name: Lint
-        run: pnpm lint
+      - name: Lint (oxlint)
+        run: pnpm exec turbo run lint --filter='./apps/*' --filter='!web' --filter='./packages/*'
+
+      - name: Lint (ESLint)
+        run: pnpm exec turbo run lint --filter=web
 
       - name: Types
         run: pnpm check-types
