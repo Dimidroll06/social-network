@@ -26,16 +26,16 @@ export class PostsController {
     try {
       await this.prisma.$queryRaw`SELECT 1`;
       return {
+        database: 'ok',
         service: QUEUES.posts,
         status: 'ok',
-        database: 'ok',
         timestamp: new Date().toISOString(),
       };
     } catch {
       return {
+        database: 'error',
         service: QUEUES.posts,
         status: 'error',
-        database: 'error',
         timestamp: new Date().toISOString(),
       };
     }

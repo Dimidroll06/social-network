@@ -2,9 +2,9 @@ import { Controller } from '@nestjs/common';
 import { MessagePattern } from '@nestjs/microservices';
 import {
   QUEUES,
-  UsersPatterns,
   type ServicePingResponse,
   type ServiceReadinessResponse,
+  UsersPatterns,
 } from '@social-network/contracts';
 import { PrismaService } from './prisma/prisma.service';
 
@@ -26,16 +26,16 @@ export class UsersController {
     try {
       await this.prisma.$queryRaw`SELECT 1`;
       return {
+        database: 'ok',
         service: QUEUES.users,
         status: 'ok',
-        database: 'ok',
         timestamp: new Date().toISOString(),
       };
     } catch {
       return {
+        database: 'error',
         service: QUEUES.users,
         status: 'error',
-        database: 'error',
         timestamp: new Date().toISOString(),
       };
     }

@@ -6,14 +6,12 @@ export interface RpcMessage<TRequest, TResponse> {
 export type MessageContract = Record<string, RpcMessage<unknown, unknown>>;
 
 export const QUEUES = {
-  users: 'users-service',
-  posts: 'posts-service',
   gateway: 'api-gateway',
+  posts: 'posts-service',
+  users: 'users-service',
 } as const;
 
-export interface ServicePingRequest {
-  [key: string]: never;
-}
+export type ServicePingRequest = Record<string, never>;
 
 export interface ServicePingResponse {
   service: string;

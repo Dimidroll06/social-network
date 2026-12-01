@@ -34,7 +34,7 @@
     ],
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "error",
-    "typescript/consistent-type-imports": ["error", { "fixStyle": "inline-type-imports" }],
+    "typescript/consistent-type-imports": "off",
     "typescript/no-extraneous-class": ["error", { "allowWithDecorator": true }],
     "typescript/explicit-function-return-type": [
       "error",
@@ -62,6 +62,12 @@
     "unicorn/prefer-top-level-await": "off"
   },
   "overrides": [
+    {
+      "files": ["**/*.config.ts", "**/jest.config.ts"],
+      "rules": {
+        "import/no-default-export": "off"
+      }
+    },
     {
       "files": ["**/*.spec.ts", "**/*.e2e-spec.ts", "**/test/**/*.ts"],
       "rules": {

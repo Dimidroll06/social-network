@@ -1,21 +1,26 @@
-import {
-  Controller,
-  Get,
-  Inject,
-  ServiceUnavailableException,
-} from '@nestjs/common';
-import { ClientProxy } from '@nestjs/microservices';
+import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/common';
+import type { ClientProxy } from '@nestjs/microservices';
 import {
   POSTS_SERVICE,
   PostsPatterns,
-  USERS_SERVICE,
-  UsersPatterns,
   type ServicePingResponse,
   type ServiceReadinessResponse,
+  USERS_SERVICE,
+  UsersPatterns,
 } from '@social-network/contracts';
 import { catchError, firstValueFrom, of, timeout } from 'rxjs';
 
 const READINESS_TIMEOUT_MS = 3000;
+
+interface HealthServicesResponse {
+  posts: ServicePingResponse;
+  users: ServicePingResponse;
+}
+
+interface HealthReadyResponse {
+  checks: ServiceReadinessResponse[];
+  status: 'ok';
+}
 
 @Controller('health')
 export class HealthController {
@@ -25,31 +30,27 @@ export class HealthController {
   ) {}
 
   @Get('services')
-  async services() {
+  async services(): Promise<HealthServicesResponse> {
     const [users, posts] = await Promise.all([
-      firstValueFrom(
-        this.users.send<ServicePingResponse>(UsersPatterns.Ping, {}),
-      ),
-      firstValueFrom(
-        this.posts.send<ServicePingResponse>(PostsPatterns.Ping, {}),
-      ),
+      firstValueFrom(this.users.send<ServicePingResponse>(UsersPatterns.Ping, {})),
+      firstValueFrom(this.posts.send<ServicePingResponse>(PostsPatterns.Ping, {})),
     ]);
 
-    return { users, posts };
+    return { posts, users };
   }
 
   @Get('ready')
-  async ready() {
+  async ready(): Promise<HealthReadyResponse> {
     const checks = await Promise.all([
       this.check('users-service', this.users, UsersPatterns.Readiness),
       this.check('posts-service', this.posts, PostsPatterns.Readiness),
     ]);
 
     if (checks.some((check) => check.status !== 'ok')) {
-      throw new ServiceUnavailableException({ status: 'error', checks });
+      throw new ServiceUnavailableException({ checks, status: 'error' });
     }
 
-    return { status: 'ok', checks };
+    return { checks, status: 'ok' };
   }
 
   private check(
@@ -62,9 +63,9 @@ export class HealthController {
         timeout(READINESS_TIMEOUT_MS),
         catchError(() =>
           of({
+            database: 'error' as const,
             service,
             status: 'error' as const,
-            database: 'error' as const,
             timestamp: new Date().toISOString(),
           }),
         ),

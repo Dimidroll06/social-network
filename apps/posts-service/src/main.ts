@@ -1,24 +1,26 @@
 import { NestFactory } from '@nestjs/core';
-import { MicroserviceOptions, Transport } from '@nestjs/microservices';
+import { type MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { QUEUES } from '@social-network/contracts';
 import { AppModule } from './app.module';
 
-const RABBITMQ_URL =
-  process.env.RABBITMQ_URL ?? 'amqp://guest:guest@localhost:5672';
+const RABBITMQ_URL = process.env.RABBITMQ_URL ?? 'amqp://guest:guest@localhost:5672';
+const PREFETCH_COUNT = 10;
 
-async function bootstrap() {
+async function bootstrap(): Promise<void> {
+  const microserviceOptions: MicroserviceOptions = {
+    options: {
+      noAck: false,
+      prefetchCount: PREFETCH_COUNT,
+      queue: QUEUES.posts,
+      queueOptions: { durable: true },
+      urls: [RABBITMQ_URL],
+    },
+    transport: Transport.RMQ,
+  };
+
   const app = await NestFactory.createMicroservice<MicroserviceOptions>(
     AppModule,
-    {
-      transport: Transport.RMQ,
-      options: {
-        urls: [RABBITMQ_URL],
-        queue: QUEUES.posts,
-        queueOptions: { durable: true },
-        noAck: false,
-        prefetchCount: 10,
-      },
-    },
+    microserviceOptions,
   );
 
   app.enableShutdownHooks();

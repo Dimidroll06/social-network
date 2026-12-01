@@ -14,13 +14,9 @@ export const PostsPatterns = {
   Readiness: 'posts.readiness',
 } as const;
 
-export type PostsPattern =
-  (typeof PostsPatterns)[keyof typeof PostsPatterns];
+export type PostsPattern = (typeof PostsPatterns)[keyof typeof PostsPatterns];
 
 export interface PostsMessages {
   [PostsPatterns.Ping]: RpcMessage<ServicePingRequest, ServicePingResponse>;
-  [PostsPatterns.Readiness]: RpcMessage<
-    ServicePingRequest,
-    ServiceReadinessResponse
-  >;
+  [PostsPatterns.Readiness]: RpcMessage<ServicePingRequest, ServiceReadinessResponse>;
 }

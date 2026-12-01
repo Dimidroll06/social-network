@@ -5,8 +5,8 @@ import { PrismaModule } from './prisma/prisma.module';
 import { UsersController } from './users.controller';
 
 @Module({
-  imports: [PrismaModule],
   controllers: [AppController, UsersController],
+  imports: [PrismaModule],
   providers: [AppService],
 })
 export class AppModule {}
