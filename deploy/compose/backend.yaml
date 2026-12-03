@@ -15,6 +15,7 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://${USERS_DB_USER}:${USERS_DB_PASSWORD}@users-db:5432/users
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
     networks:
       - backend
@@ -34,6 +35,7 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://${POSTS_DB_USER}:${POSTS_DB_PASSWORD}@posts-db:5432/posts
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
     networks:
       - backend
@@ -48,6 +50,7 @@ services:
       rabbitmq:
         condition: service_healthy
     environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
     networks:
       - backend

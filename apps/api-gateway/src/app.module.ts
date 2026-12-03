@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { POSTS_SERVICE, QUEUES, USERS_SERVICE } from '@social-network/contracts';
+import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { type Env, envSchema } from './config/env';
@@ -15,6 +16,16 @@ import { HealthController } from './health.controller';
       envFilePath: ['.env', '../../.env'],
       isGlobal: true,
       validationSchema: envSchema,
+    }),
+    LoggerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        pinoHttp: {
+          level: config.get('LOG_LEVEL', { infer: true }),
+          name: 'api-gateway',
+        },
+      }),
     }),
     ClientsModule.registerAsync([
       {

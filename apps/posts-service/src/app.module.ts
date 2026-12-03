@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { envSchema } from './config/env';
+import { type Env, envSchema } from './config/env';
 import { PostsController } from './posts.controller';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -14,6 +15,16 @@ import { PrismaModule } from './prisma/prisma.module';
       envFilePath: ['.env', '../../.env'],
       isGlobal: true,
       validationSchema: envSchema,
+    }),
+    LoggerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        pinoHttp: {
+          level: config.get('LOG_LEVEL', { infer: true }),
+          name: 'posts-service',
+        },
+      }),
     }),
     PrismaModule,
   ],
