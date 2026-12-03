@@ -19,6 +19,13 @@
       "dependsOn": ["^build", "db:generate"],
       "cache": false
     },
+    "test": {
+      "dependsOn": ["^build", "db:generate"]
+    },
+    "test:cov": {
+      "dependsOn": ["^build", "db:generate"],
+      "outputs": ["coverage/**"]
+    },
     "dev": {
       "persistent": true,
       "cache": false

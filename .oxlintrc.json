@@ -70,12 +70,13 @@
       }
     },
     {
-      "files": ["**/*.spec.ts", "**/*.e2e-spec.ts", "**/test/**/*.ts"],
+      "files": ["**/*.spec.ts", "**/test/**/*.ts"],
       "rules": {
         "eslint/init-declarations": "off",
         "jest/prefer-lowercase-title": "off",
         "max-lines-per-function": "off",
-        "max-statements": "off"
+        "max-statements": "off",
+        "typescript/no-unsafe-type-assertion": "off"
       }
     }
   ]

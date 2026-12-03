@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm lint && pnpm check-types && pnpm format:check",
+    "test": "turbo run test",
     "prepare": "husky"
   },
   "keywords": [],
