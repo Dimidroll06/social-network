@@ -3,6 +3,7 @@ import type { ClientProxy } from '@nestjs/microservices';
 import {
   POSTS_SERVICE,
   PostsPatterns,
+  type ServiceName,
   type ServicePingResponse,
   type ServiceReadinessResponse,
   USERS_SERVICE,
@@ -54,7 +55,7 @@ export class HealthController {
   }
 
   private check(
-    service: string,
+    service: ServiceName,
     client: ClientProxy,
     pattern: string,
   ): Promise<ServiceReadinessResponse> {

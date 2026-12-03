@@ -9,6 +9,8 @@
     "outDir": "./dist",
     "rootDir": "./src",
     "strict": true,
+    "isolatedModules": true,
+    "types": ["node", "jest"],
     "incremental": true,
     "skipLibCheck": true
   },

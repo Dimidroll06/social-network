@@ -1,9 +1,13 @@
 import {
+  type ContractMap,
   QUEUES,
   type RpcMessage,
   type ServicePingRequest,
+  servicePingRequestSchema,
   type ServicePingResponse,
+  servicePingResponseSchemaFor,
   type ServiceReadinessResponse,
+  serviceReadinessResponseSchemaFor,
 } from './common.js';
 
 /** Nest DI token for the posts-service client. */
@@ -20,3 +24,14 @@ export interface PostsMessages {
   [PostsPatterns.Ping]: RpcMessage<ServicePingRequest, ServicePingResponse>;
   [PostsPatterns.Readiness]: RpcMessage<ServicePingRequest, ServiceReadinessResponse>;
 }
+
+export const postsContract = {
+  [PostsPatterns.Ping]: {
+    request: servicePingRequestSchema,
+    response: servicePingResponseSchemaFor(QUEUES.posts),
+  },
+  [PostsPatterns.Readiness]: {
+    request: servicePingRequestSchema,
+    response: serviceReadinessResponseSchemaFor(QUEUES.posts),
+  },
+} as const satisfies ContractMap<PostsMessages>;
