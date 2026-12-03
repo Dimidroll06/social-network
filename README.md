@@ -38,6 +38,8 @@ Web: `http://localhost:8080`. API идёт через тот же nginx по п�
 make health
 ```
 
+При `make dev` пробы сервисов доступны напрямую: `http://localhost:3002/health/ready` и `http://localhost:3003/health/ready`.
+
 Остановка:
 
 ```bash

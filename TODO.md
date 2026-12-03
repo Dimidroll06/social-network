@@ -33,7 +33,7 @@
 - [x] Усилить качество кода: commitlint, conventional commits, husky и lint-staged. oxlint и prettier enforced.
 - [x] Конфигурация через `@nestjs/config` и zod-схемы вместо прямого `process.env`.
 - [x] Структурные JSON-логи (pino) во всех Nest-сервисах.
-- [ ] HTTP health-эндпоинты для users/posts через `@nestjs/terminus` под liveness и readiness Kubernetes.
+- [x] HTTP health-эндпоинты для users/posts через `@nestjs/terminus` под liveness и readiness Kubernetes.
 - [ ] Тесты: unit в сервисах, e2e через testcontainers, проверки контрактов в `packages/contracts`.
 - [x] Makefile или turbo-таски: `make dev`, `make test`, `make migrate`, `make up`.
 

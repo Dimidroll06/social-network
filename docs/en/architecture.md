@@ -134,6 +134,8 @@ sequenceDiagram
 
 `GET /health/services` checks service availability through ping. `GET /health/ready` also checks the database and returns `503` when at least one service is not ready. The check timeout is 3 seconds.
 
+Services also expose probes directly: `GET /health/live` and `GET /health/ready` on ports `3002` (users) and `3003` (posts). Liveness does not depend on external resources, readiness checks the service database connection.
+
 ### 4.3 Asynchronous events
 
 In M1 likes and counters are planned to move to an outbox: the service writes an event to its database in the same transaction as the change and a separate worker publishes it. This removes the dual write to the database and the queue and enables redelivery.
@@ -173,7 +175,7 @@ Already in place:
 
 - graceful shutdown in Nest services;
 - structured JSON logs (pino) in every Nest service;
-- health and readiness over RabbitMQ;
+- health and readiness over RabbitMQ plus HTTP probes `GET /health/live`, `GET /health/ready` in users/posts;
 - durable queues and acknowledgements (`noAck: false`);
 - prefetch limit (`prefetchCount: 10`);
 - PostgreSQL and RabbitMQ healthchecks in Compose.
@@ -181,7 +183,6 @@ Already in place:
 Planned:
 
 - OpenTelemetry: traces, metrics, logs, with a Collector as the gateway;
-- HTTP health endpoints for users/posts to back Kubernetes probes;
 - timeouts, retries, and a circuit breaker for RPC;
 - SLOs and alerts with `runbook_url`.
 

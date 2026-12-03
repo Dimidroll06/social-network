@@ -134,6 +134,8 @@ sequenceDiagram
 
 `GET /health/services` проверяет доступность сервисов через ping. `GET /health/ready` дополнительно проверяет БД и возвращает `503`, если хотя бы один сервис не готов. Таймаут проверки — 3 секунды.
 
+Сервисы отдают пробы и напрямую: `GET /health/live` и `GET /health/ready` на портах `3002` (users) и `3003` (posts). Liveness не зависит от внешних ресурсов, readiness проверяет подключение к своей БД.
+
 ### 4.3 Асинхронные события
 
 Лайки и счётчики в M1 планируется перевести на outbox: сервис пишет событие в свою БД в одной транзакции с изменением и публикует его отдельным воркером. Это убирает двойную запись «БД + очередь» и даёт повторную доставку.
@@ -173,7 +175,7 @@ sequenceDiagram
 
 - graceful shutdown в Nest-сервисах;
 - структурные JSON-логи (pino) во всех Nest-сервисах;
-- health и readiness через RabbitMQ;
+- health и readiness через RabbitMQ и HTTP-пробы `GET /health/live`, `GET /health/ready` у users/posts;
 - durable-очереди и подтверждения (`noAck: false`);
 - ограничение prefetch (`prefetchCount: 10`);
 - healthcheck-и PostgreSQL и RabbitMQ в Compose.
@@ -181,7 +183,6 @@ sequenceDiagram
 Запланировано:
 
 - OpenTelemetry: трейсы, метрики, логи, Collector как gateway;
-- HTTP health-эндпоинты для users/posts под Kubernetes probes;
 - таймауты, retry и circuit breaker для RPC;
 - SLO и алерты с `runbook_url`.
 

@@ -51,6 +51,7 @@ social-network/
 - Стек: NestJS, Prisma, PostgreSQL `users`.
 - Отвечает за пользователей, аутентификацию и профили.
 - Очередь: `users-service`. RPC-паттерны: `users.ping`, `users.readiness`.
+- HTTP health: `GET /health/live`, `GET /health/ready`. Порт: `3002`.
 - Своя БД, чужие таблицы не читает.
 
 ### posts-service
@@ -58,6 +59,7 @@ social-network/
 - Стек: NestJS, Prisma, PostgreSQL `posts`.
 - Отвечает за посты, лайки и ленту.
 - Очередь: `posts-service`. RPC-паттерны: `posts.ping`, `posts.readiness`.
+- HTTP health: `GET /health/live`, `GET /health/ready`. Порт: `3003`.
 - Своя БД, ссылки на пользователей хранит как UUID без внешнего ключа.
 
 ## Общий пакет

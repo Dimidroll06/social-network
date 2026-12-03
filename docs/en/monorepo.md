@@ -51,6 +51,7 @@ social-network/
 - Stack: NestJS, Prisma, PostgreSQL `users`.
 - Owns users, authentication, and profiles.
 - Queue: `users-service`. RPC patterns: `users.ping`, `users.readiness`.
+- HTTP health: `GET /health/live`, `GET /health/ready`. Port: `3002`.
 - Owns its database and never reads other services' tables.
 
 ### posts-service
@@ -58,6 +59,7 @@ social-network/
 - Stack: NestJS, Prisma, PostgreSQL `posts`.
 - Owns posts, likes, and the feed.
 - Queue: `posts-service`. RPC patterns: `posts.ping`, `posts.readiness`.
+- HTTP health: `GET /health/live`, `GET /health/ready`. Port: `3003`.
 - Owns its database. User references are stored as UUIDs without foreign keys.
 
 ## Shared package
