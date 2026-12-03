@@ -5,7 +5,7 @@ COMPOSE ?= docker compose
 DEV_OVERLAY := deploy/compose/dev.yaml
 INFRA_SERVICES := users-db posts-db rabbitmq
 
-.PHONY: help install env dev-env up down ps logs shell dev migrate health build lint lint-fix format check types test test-e2e db-generate
+.PHONY: help install env dev-env up down ps logs shell dev migrate health build lint lint-fix format check types test db-generate
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -83,11 +83,8 @@ check: ## Lint, type-check and format check
 types: ## Type-check all packages
 	pnpm check-types
 
-test: ## Run unit tests
-	pnpm -r --if-present test
-
-test-e2e: ## Run e2e tests
-	pnpm -r --if-present test:e2e
+test: ## Run unit and contract tests
+	pnpm test
 
 db-generate: ## Generate Prisma clients
 	pnpm exec turbo run db:generate

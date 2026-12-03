@@ -54,8 +54,7 @@ make down
 make install      # pnpm install
 make dev          # инфраструктура в Docker + pnpm dev
 make check        # lint + check-types + format:check
-make test         # unit-тесты
-make test-e2e     # e2e-тесты
+make test         # unit-тесты и проверки контрактов
 ```
 
 `make dev` поднимает Postgres и RabbitMQ через `deploy/compose/dev.yaml`, публикует порты 5433, 5434 и 5672 и пишет отдельные `.env` в `apps/users-service`, `apps/posts-service` и `apps/web`. Затем запускается `pnpm dev` в watch-режиме.
@@ -70,4 +69,5 @@ pnpm check-types
 pnpm lint
 pnpm format:check
 pnpm check        # lint + check-types + format:check
+pnpm test         # unit-тесты и проверки контрактов
 ```

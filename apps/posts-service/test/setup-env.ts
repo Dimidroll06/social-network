@@ -1,2 +1,0 @@
-process.env.DATABASE_URL ??= 'postgresql://test:test@localhost:5432/test';
-process.env.RABBITMQ_URL ??= 'amqp://guest:guest@localhost:5672';
