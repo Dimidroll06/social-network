@@ -34,11 +34,10 @@
 - [x] Конфигурация через `@nestjs/config` и zod-схемы вместо прямого `process.env`.
 - [x] Структурные JSON-логи (pino) во всех Nest-сервисах.
 - [ ] HTTP health-эндпоинты для users/posts через `@nestjs/terminus` под liveness и readiness Kubernetes.
-- [ ] Базовый GitLab CI: lint, typecheck, unit, build. Пока без деплоя.
 - [ ] Тесты: unit в сервисах, e2e через testcontainers, проверки контрактов в `packages/contracts`.
 - [x] Makefile или turbo-таски: `make dev`, `make test`, `make migrate`, `make up`.
 
-DoD: свежий клон поднимается одной командой, пайплайн зелёный, любой сервис отвечает на health-проверки.
+DoD: свежий клон поднимается одной командой, любой сервис отвечает на health-проверки.
 
 ## M1. Продуктовый MVP
 
@@ -66,9 +65,13 @@ DoD: пользователь регистрируется, подписывае
 
 DoD: файлы не проходят через Node-процесс, загрузка идёт напрямую в S3, старые объекты чистятся по lifecycle.
 
-## M3. Контейнеры и Kubernetes
+## M3. DevOps: контейнеры, Kubernetes и CI
 
 - [ ] Production Dockerfile: distroless или slim-образ, non-root, tini, корректный graceful shutdown.
+- [ ] Базовый GitLab CI: lint, typecheck, unit, build. Пока без деплоя.
+- [ ] `.gitlab-ci.yml` как DAG: validate → test → build → scan → package → deploy.
+- [ ] Сборка образов через BuildKit с registry cache. Теги по SHA и semver.
+- [ ] Сканирование: SAST, secret detection, dependency scanning, Trivy, SBOM.
 - [ ] Helm umbrella-чарт с общими шаблонами и values на каждый сервис: Deployment, Service, Ingress, HPA, PDB, ServiceMonitor.
 - [ ] Kustomize: `base` с `helmCharts` для umbrella-чарта и `overlays/dev|prod` с патчами.
 - [ ] Overlays задают реплики, ресурсы, ingress-хосты, image-теги и S3-endpoint. Helm values остаются минимальными.
@@ -85,13 +88,10 @@ DoD: файлы не проходят через Node-процесс, загру
 - [ ] Миграции отдельным Job с ArgoCD PreSync hook. Helm-хуки не используются, Kustomize их не рендерит.
 - [ ] Валидация манифестов: `kustomize build`, kubeconform, kube-linter, PodSecurity restricted.
 
-DoD: `kustomize build` и `kubectl apply -k` поднимают весь стек в чистом кластере, приложение доступно по HTTPS, поды переживают убийство одного узла.
+DoD: `kustomize build` и `kubectl apply -k` поднимают весь стек в чистом кластере, приложение доступно по HTTPS, поды переживают убийство одного узла, пайплайн собирает и публикует образы.
 
-## M4. GitLab CI/CD и GitOps
+## M4. Архитектура доставки: GitOps и релизы
 
-- [ ] `.gitlab-ci.yml` как DAG: validate → test → build → scan → package → deploy.
-- [ ] Сборка образов через BuildKit с registry cache. Теги по SHA и semver.
-- [ ] Сканирование: SAST, secret detection, dependency scanning, Trivy, SBOM.
 - [ ] ArgoCD: app-of-apps, sync waves, автосинк dev, ручное подтверждение prod. Приложения указывают на `infra/kustomize/overlays/*`, сторонние чарты — на Helm-репозитории.
 - [ ] ArgoCD с `kustomize.buildOptions: --enable-helm` для инфляции чартов в `base`.
 - [ ] Окружения: review app на MR (опционально), dev, prod.
@@ -145,11 +145,11 @@ DoD: человек без контекста за 10 минут понимае�
 
 | Этап | Результат                            | Размер |
 | ---- | ------------------------------------ | ------ |
-| M0   | Рабочая база и зелёный CI            | S      |
+| M0   | Рабочая база и dev-окружение         | S      |
 | M1   | Демонстрируемый продукт              | L      |
 | M2   | S3 и медиа                           | M      |
-| M3   | Приложение в Kubernetes              | L      |
-| M4   | GitOps и пайплайны                   | M      |
+| M3   | Приложение в Kubernetes и CI         | L      |
+| M4   | GitOps, окружения и релизы           | M      |
 | M5   | Метрики, логи, трейсы, алерты, SLO   | L      |
 | M6   | Ранбуки, бэкапы, chaos, безопасность | L      |
 | M7   | Документация и демо                  | M      |
