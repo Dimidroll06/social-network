@@ -1,0 +1,34 @@
+# Testing
+
+**Language:** English · [Русский](../ru/testing.md)
+
+## Levels
+
+The project has two test levels.
+
+Unit tests live next to the code in `src/**/*.spec.ts`. They cover controllers, health indicators, and environment schemas without a database or RabbitMQ. External dependencies are replaced with stubs.
+
+Contract tests live in `packages/contracts/src/**/*.spec.ts`. The package contains zod schemas for requests and responses. The schemas are the runtime source of truth, and the TypeScript types are inferred from them. The tests pin queue and pattern names, check that `usersContract` and `postsContract` cover every pattern, accept valid service responses, and reject invalid ones.
+
+Service controllers parse their own responses with the same schemas in unit tests. If the response shape drifts from the contract, the test fails.
+
+## Commands
+
+```bash
+pnpm test                  # unit and contracts in every package
+pnpm --filter users-service test
+pnpm --filter @social-network/contracts test
+make test                  # the same through the Makefile
+```
+
+Turborepo builds the contract dependencies and generates the Prisma client before running tests. Running `pnpm build` or `pnpm db:generate` separately is not needed.
+
+## CI
+
+The `.github/workflows/tests.yml` workflow runs `pnpm test` on every pull request and push to `main`. The `all-tests` job aggregates the result and serves as the required check.
+
+In GitHub: Settings → Branches → the rule for `main` → Require status checks to pass → select `Tests / All tests`. The check appears in the list after the first workflow run.
+
+## Deferred
+
+E2E with Testcontainers is out of the current scope. It arrives in M1 with the registration → post → like → feed scenario. Until then, tests do not need Docker.

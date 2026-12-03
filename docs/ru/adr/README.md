@@ -23,6 +23,7 @@ ADR фиксируют значимые архитектурные решени�
 | [0005](0005-api-gateway-single-entry.md) | api-gateway как единственная внешняя точка входа | accepted |
 | [0006](0006-helm-kustomize-gitops.md)    | Helm, Kustomize и ArgoCD для деплоя              | accepted |
 | [0007](0007-own-jwt-auth.md)             | Собственный JWT с ротацией refresh-токенов       | accepted |
+| [0008](0008-testing-strategy.md)         | Unit, контракты и отложенный e2e                 | accepted |
 
 ## Шаблон
 

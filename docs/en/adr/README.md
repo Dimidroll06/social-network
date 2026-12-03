@@ -23,6 +23,7 @@ ADRs record significant architectural decisions and their consequences. The form
 | [0005](0005-api-gateway-single-entry.md) | api-gateway as the single external entry point | accepted |
 | [0006](0006-helm-kustomize-gitops.md)    | Helm, Kustomize, and ArgoCD for deployment     | accepted |
 | [0007](0007-own-jwt-auth.md)             | Own JWT with rotating refresh tokens           | accepted |
+| [0008](0008-testing-strategy.md)         | Unit, contracts, and deferred e2e              | accepted |
 
 ## Template
 

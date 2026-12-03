@@ -34,7 +34,7 @@
 - [x] Конфигурация через `@nestjs/config` и zod-схемы вместо прямого `process.env`.
 - [x] Структурные JSON-логи (pino) во всех Nest-сервисах.
 - [x] HTTP health-эндпоинты для users/posts через `@nestjs/terminus` под liveness и readiness Kubernetes.
-- [ ] Тесты: unit в сервисах, e2e через testcontainers, проверки контрактов в `packages/contracts`.
+- [x] Unit-тесты в сервисах и проверки контрактов в `packages/contracts`.
 - [x] Makefile или turbo-таски: `make dev`, `make test`, `make migrate`, `make up`.
 
 DoD: свежий клон поднимается одной командой, любой сервис отвечает на health-проверки.
@@ -50,7 +50,7 @@ DoD: свежий клон поднимается одной командой, �
 - [ ] api-gateway: REST-эндпоинты, валидация DTO, OpenAPI/Swagger, rate limiting на Redis, CORS.
 - [ ] RPC-политики: таймауты, retry, circuit breaker, понятные ошибки при недоступном сервисе.
 - [ ] web: регистрация и логин, лента, композер поста, профиль, подписки, лайки, обработка ошибок.
-- [ ] e2e-сценарий: регистрация → пост → лайк → лента.
+- [ ] e2e на Testcontainers: регистрация → пост → лайк → лента.
 
 DoD: пользователь регистрируется, подписывается, пишет пост и видит ленту. Всё работает в compose.
 
