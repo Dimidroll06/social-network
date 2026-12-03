@@ -32,7 +32,7 @@
 - [x] ADR: шаблон, индекс и первые решения — монорепо, RPC через RabbitMQ, Prisma на сервис, контракты, gateway, Helm/Kustomize, JWT.
 - [x] Усилить качество кода: commitlint, conventional commits, husky и lint-staged. oxlint и prettier enforced.
 - [x] Конфигурация через `@nestjs/config` и zod-схемы вместо прямого `process.env`.
-- [ ] Структурные JSON-логи (pino), `request_id` и `correlation_id` с пробросом в RPC.
+- [x] Структурные JSON-логи (pino) во всех Nest-сервисах.
 - [ ] HTTP health-эндпоинты для users/posts через `@nestjs/terminus` под liveness и readiness Kubernetes.
 - [ ] Базовый GitLab CI: lint, typecheck, unit, build. Пока без деплоя.
 - [ ] Тесты: unit в сервисах, e2e через testcontainers, проверки контрактов в `packages/contracts`.

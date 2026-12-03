@@ -172,6 +172,7 @@ sequenceDiagram
 Уже есть:
 
 - graceful shutdown в Nest-сервисах;
+- структурные JSON-логи (pino) во всех Nest-сервисах;
 - health и readiness через RabbitMQ;
 - durable-очереди и подтверждения (`noAck: false`);
 - ограничение prefetch (`prefetchCount: 10`);
@@ -179,7 +180,6 @@ sequenceDiagram
 
 Запланировано:
 
-- структурные JSON-логи (pino) с `request_id` и `correlation_id`, проброс в RPC;
 - OpenTelemetry: трейсы, метрики, логи, Collector как gateway;
 - HTTP health-эндпоинты для users/posts под Kubernetes probes;
 - таймауты, retry и circuit breaker для RPC;

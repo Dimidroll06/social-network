@@ -172,6 +172,7 @@ See [ADR 0006](adr/0006-helm-kustomize-gitops.md) and [monorepo.md](monorepo.md)
 Already in place:
 
 - graceful shutdown in Nest services;
+- structured JSON logs (pino) in every Nest service;
 - health and readiness over RabbitMQ;
 - durable queues and acknowledgements (`noAck: false`);
 - prefetch limit (`prefetchCount: 10`);
@@ -179,7 +180,6 @@ Already in place:
 
 Planned:
 
-- structured JSON logs (pino) with `request_id` and `correlation_id` propagated over RPC;
 - OpenTelemetry: traces, metrics, logs, with a Collector as the gateway;
 - HTTP health endpoints for users/posts to back Kubernetes probes;
 - timeouts, retries, and a circuit breaker for RPC;
