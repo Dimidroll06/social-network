@@ -4,6 +4,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { type Env, envSchema } from './config/env';
+import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsersController } from './users.controller';
 
@@ -26,6 +27,7 @@ import { UsersController } from './users.controller';
         },
       }),
     }),
+    HealthModule,
     PrismaModule,
   ],
   providers: [AppService],

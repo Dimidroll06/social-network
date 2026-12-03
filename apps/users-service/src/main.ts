@@ -30,6 +30,7 @@ async function bootstrap(): Promise<void> {
 
   app.enableShutdownHooks();
   await app.startAllMicroservices();
+  await app.listen(config.get('PORT', { infer: true }));
 }
 
 void bootstrap();
