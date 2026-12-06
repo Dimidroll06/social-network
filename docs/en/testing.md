@@ -12,11 +12,21 @@ Contract tests live in `packages/contracts/src/**/*.spec.ts`. The package contai
 
 Service controllers parse their own responses with the same schemas in unit tests. If the response shape drifts from the contract, the test fails.
 
+Auth is tested on three levels:
+
+- `packages/auth` — RS256 signing and verification, a foreign key, an expired token, a wrong `type`, issuer and audience, and mapping claims to `AuthPrincipal`.
+- `users-service` — registration and login, argon2id, refresh rotation, refresh reuse, logout, password change, env schemas.
+- `api-gateway` — `JwtAuthGuard`, `PermissionsGuard` in `all` and `any` modes, the Redis denylist, and the unified error format.
+
+These tests do not start Redis or RabbitMQ: dependencies are stubbed and keys are generated in memory.
+
 ## Commands
 
 ```bash
 pnpm test                  # unit and contracts in every package
 pnpm --filter users-service test
+pnpm --filter api-gateway test
+pnpm --filter @social-network/auth test
 pnpm --filter @social-network/contracts test
 make test                  # the same through the Makefile
 ```

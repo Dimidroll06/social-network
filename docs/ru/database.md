@@ -10,17 +10,45 @@
 
 ```mermaid
 erDiagram
+    USER ||--o{ USER_ROLE : "has"
+    ROLE ||--o{ USER_ROLE : "granted to"
+    ROLE ||--o{ ROLE_PERMISSION : "bundles"
+    PERMISSION ||--o{ ROLE_PERMISSION : "included in"
+
     USER {
         uuidv7 id PK
         string email UK
-        string username
+        string username UK
         string password_hash
         timestamp created_at
         timestamp updated_at
     }
+    ROLE {
+        uuidv7 id PK
+        string code UK
+        string name
+        boolean is_system
+    }
+    PERMISSION {
+        uuidv7 id PK
+        string code UK
+        string description
+    }
+    USER_ROLE {
+        uuidv7 user_id PK, FK
+        uuidv7 role_id PK, FK
+    }
+    ROLE_PERMISSION {
+        uuidv7 role_id PK, FK
+        uuidv7 permission_id PK, FK
+    }
 ```
 
-Миграция: `apps/users-service/prisma/migrations`. Схема: `apps/users-service/prisma/schema.prisma`.
+`roles` — наборы permissions. Сид создаёт две системные роли: `user` и `admin`. `admin` получает все permissions, `user` — всё, кроме `admin:manage`. Код не проверяет код роли, только permissions из JWT.
+
+Миграция с RBAC: `apps/users-service/prisma/migrations/20261206000000_rbac_auth`. Она же наполняет справочники ролей и permissions. Схема: `apps/users-service/prisma/schema.prisma`.
+
+Refresh-сессии и denylist в PostgreSQL не хранятся. Они лежат в Redis с TTL: `auth:refresh:{jti}`, `auth:refresh:user:{userId}`, `auth:refresh:used:{jti}`, `auth:access:denied:{jti}`, `auth:user:revoked-after:{userId}`.
 
 ## posts
 
@@ -72,6 +100,7 @@ erDiagram
 
 ## Планируемые изменения
 
-- `users`: `follows` (подписки), `refresh_tokens` или хранение refresh в Redis, поля профиля и аватара.
+- `users`: `follows` (подписки), поля профиля и аватара.
 - `posts`: медиа-вложения, мягкое удаление, индексы под ленту.
 - Служебные таблицы outbox и idempotency keys в обеих базах.
+- `users`: управление ролями через API и аудит изменений. Сейчас роли меняются только миграцией.

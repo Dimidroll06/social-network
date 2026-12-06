@@ -12,11 +12,21 @@ Unit-тесты лежат рядом с кодом в `src/**/*.spec.ts`. Он�
 
 Контроллеры сервисов в unit-тестах парсят свои ответы теми же схемами. Если форма ответа разойдётся с контрактом, тест упадёт.
 
+Auth проверяется на трёх уровнях:
+
+- `packages/auth` — подпись и проверка RS256, чужой ключ, истёкший токен, неверный `type`, issuer и audience, преобразование claims в `AuthPrincipal`.
+- `users-service` — регистрация и логин, argon2id, ротация refresh, повторное использование refresh, logout, смена пароля, схемы env.
+- `api-gateway` — `JwtAuthGuard`, `PermissionsGuard` в режимах `all` и `any`, denylist в Redis и единый формат ошибок.
+
+Redis и RabbitMQ в этих тестах не поднимаются: зависимости подменяются заглушками, ключи генерируются в памяти.
+
 ## Команды
 
 ```bash
 pnpm test                  # unit и контракты во всех пакетах
 pnpm --filter users-service test
+pnpm --filter api-gateway test
+pnpm --filter @social-network/auth test
 pnpm --filter @social-network/contracts test
 make test                  # то же через Makefile
 ```

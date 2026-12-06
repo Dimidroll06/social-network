@@ -39,6 +39,7 @@ flowchart LR
         mq[("RabbitMQ")]
         usersdb[("PostgreSQL<br/>users")]
         postsdb[("PostgreSQL<br/>posts")]
+        redis[("Redis<br/>sessions")]
     end
 
     user -->|"HTTP :8080"| web
@@ -49,6 +50,7 @@ flowchart LR
     mq --> posts
     users --> usersdb
     posts --> postsdb
+    users --> redis
 ```
 
 Внешние акторы и системы:
@@ -72,6 +74,7 @@ flowchart TB
         mq[("RabbitMQ<br/>:5672")]
         usersdb[("PostgreSQL<br/>users")]
         postsdb[("PostgreSQL<br/>posts")]
+        redis[("Redis<br/>:6379")]
         migrator["migrator jobs<br/>prisma migrate deploy"]
     end
 
@@ -82,6 +85,7 @@ flowchart TB
     mq --> users
     mq --> posts
     users --> usersdb
+    users --> redis
     posts --> postsdb
     migrator --> usersdb
     migrator --> postsdb
@@ -91,12 +95,13 @@ flowchart TB
 | --------------- | ---------------------------------------------------------- | -------------------- | -------------------- |
 | `web`           | SPA, статика, прокси `/api`                                | HTTP :8080           | нет                  |
 | `api-gateway`   | единственная внешняя точка API, валидация, auth, агрегация | HTTP :3001, RabbitMQ | нет                  |
-| `users-service` | пользователи, auth, профили, подписки                      | RabbitMQ, `users.*`  | PostgreSQL `users`   |
+| `users-service` | пользователи, auth, RBAC, профили, подписки                | RabbitMQ, `users.*`  | PostgreSQL `users`   |
 | `posts-service` | посты, лайки, лента                                        | RabbitMQ, `posts.*`  | PostgreSQL `posts`   |
 | `RabbitMQ`      | транспорт RPC и будущих событий                            | AMQP :5672           | очереди              |
+| `Redis`         | refresh-сессии и denylist access-токенов                   | RESP :6379           | ключи с TTL          |
 | `PostgreSQL`    | хранилище сервисов                                         | SQL :5432            | две независимые базы |
 
-Общий код лежит в `packages/contracts`: имена очередей, RPC-паттерны и типы сообщений. Бизнес-логики и моделей данных там нет.
+Общий код лежит в `packages/contracts`: имена очередей, RPC-паттерны и типы сообщений. Бизнес-логики и моделей данных там нет. `packages/auth` содержит каркас-независимые подпись и проверку JWT, которыми пользуются users-service и api-gateway.
 
 ## 4. Потоки
 
@@ -136,7 +141,39 @@ sequenceDiagram
 
 Сервисы отдают пробы и напрямую: `GET /health/live` и `GET /health/ready` на портах `3002` (users) и `3003` (posts). Liveness не зависит от внешних ресурсов, readiness проверяет подключение к своей БД.
 
-### 4.3 Асинхронные события
+### 4.3 Аутентификация и авторизация
+
+```mermaid
+sequenceDiagram
+    participant B as Браузер
+    participant G as api-gateway
+    participant Q as RabbitMQ
+    participant U as users-service
+    participant R as Redis
+    participant DB as PostgreSQL
+
+    B->>G: POST /api/auth/login
+    G->>Q: users.auth.login
+    Q->>U: deliver
+    U->>DB: найти пользователя по email
+    U->>U: проверить argon2id
+    U->>R: сохранить refresh (jti, sid)
+    U-->>G: access + refresh + permissions
+    G-->>B: 200
+    B->>G: GET /api/auth/me + Bearer access
+    G->>G: проверить RS256 и denylist
+    G-->>B: 200
+```
+
+Access-токен подписан приватным ключом и живёт 15 минут. В claims лежат `sub`, `sid`, `jti`, роли и permissions. Gateway проверяет подпись публичным ключом, затем смотрит в Redis denylist по `jti` и общую метку отзыва пользователя. База и users-service на каждый запрос не нужны.
+
+Refresh-токен живёт 7 дней. При обновлении users-service атомарно забирает `jti` из Redis и выдаёт новую пару с тем же `sid`. Повторное использование старого refresh трактуется как компрометация: все сессии пользователя отзываются.
+
+Логин, регистрация и refresh — публичные HTTP-маршруты. Остальные проходят через глобальный `JwtAuthGuard`. Доступ к операциям проверяет `PermissionsGuard` по декоратору `@RequirePermissions`. Роли — только наборы permissions, код не сравнивает `role === 'admin'`.
+
+При смене пароля users-service отзывает все refresh-сессии и ставит метку `revoked-after` для пользователя. Gateway отклоняет access-токены, выпущенные раньше этой метки.
+
+### 4.4 Асинхронные события
 
 Лайки и счётчики в M1 планируется перевести на outbox: сервис пишет событие в свою БД в одной транзакции с изменением и публикует его отдельным воркером. Это убирает двойную запись «БД + очередь» и даёт повторную доставку.
 
@@ -148,6 +185,7 @@ sequenceDiagram
 - `posts` хранит `user_id` как UUID без FK. Ссылочная целостность — ответственность приложения.
 - Денормализованные счётчики пересчитываются из источника истины.
 - Общие данные передаются через RPC или события, а не через общую таблицу.
+- Refresh-сессии и denylist access-токенов живут в Redis, а не в PostgreSQL. Они короткоживущие, ключи привязаны к id токена и истекают сами.
 
 ## 6. Развёртывание
 
@@ -191,8 +229,11 @@ sequenceDiagram
 - Наружу смотрит только web; `backend` — internal network.
 - Секреты приходят из env и не хранятся в Git.
 - Планируется собственный JWT: короткий access, refresh с ротацией.
-- Пароли — argon2id.
+- Сейчас: собственный JWT на RS256. Приватный ключ есть только у users-service, остальные сервисы проверяют токен публичным ключом.
+- Пароли — argon2id. Параметры хеширования подобраны под интерактивный логин.
+- Permissions и роли — в claims. Роли собраны из permissions в БД, код проверяет permissions.
 - Gateway отвечает за CORS, rate limiting и единый формат ошибок.
+- Redis хранит refresh-сессии и denylist. Ключи имеют TTL, при перезапуске Redis активные сессии теряются — это осознанный компромисс для учебного проекта.
 - В Kubernetes — NetworkPolicy default-deny, PodSecurity restricted, минимальный RBAC.
 
 ## 9. Компромиссы

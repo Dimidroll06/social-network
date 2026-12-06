@@ -12,6 +12,7 @@ social-network/
 │   ├── users-service/        пользователи, auth, профили (RPC)
 │   └── posts-service/        посты и лайки (RPC)
 ├── packages/
+│   ├── auth/                 RS256 JWT, общие ключи Redis
 │   └── contracts/            очереди, RPC-паттерны, общие типы
 ├── deploy/
 │   ├── compose/              infra, backend, frontend, networks
@@ -41,18 +42,19 @@ social-network/
 
 ### api-gateway
 
-- Стек: NestJS, HTTP + RabbitMQ-транспорт.
+- Стек: NestJS, HTTP + RabbitMQ-транспорт, Redis.
 - Единственный сервис, который смотрит наружу. Валидация, auth, rate limiting, агрегация ответов.
+- Проверяет access-токен публичным ключом и denylist в Redis.
 - Health: `GET /health/services`, `GET /health/ready`.
 - Порт: `3001`. Очередь: `api-gateway`.
 
 ### users-service
 
-- Стек: NestJS, Prisma, PostgreSQL `users`.
-- Отвечает за пользователей, аутентификацию и профили.
-- Очередь: `users-service`. RPC-паттерны: `users.ping`, `users.readiness`.
+- Стек: NestJS, Prisma, PostgreSQL `users`, Redis.
+- Отвечает за пользователей, аутентификацию, RBAC и профили.
+- Очередь: `users-service`. RPC-паттерны: `users.ping`, `users.readiness`, `users.auth.*`.
 - HTTP health: `GET /health/live`, `GET /health/ready`. Порт: `3002`.
-- Своя БД, чужие таблицы не читает.
+- Своя БД, чужие таблицы не читает. Единственный владелец приватного ключа подписи.
 
 ### posts-service
 
@@ -67,8 +69,11 @@ social-network/
 `@social-network/contracts` — единственный источник истины по межсервисному общению.
 
 - `common.ts`: `QUEUES`, типы ping/readiness, `RpcMessage`.
+- `auth.ts`: роли, permissions, claims, `AuthPrincipal`/`AuthContext`, коды ошибок, `RpcResult`.
 - `users.ts`: `USERS_SERVICE`, `UsersPatterns`, `UsersMessages`.
 - `posts.ts`: `POSTS_SERVICE`, `PostsPatterns`, `PostsMessages`.
+
+`@social-network/auth` — каркас-независимые подпись и проверка JWT на RS256, `AuthTokenError` и ключи Redis. Пакет не знает про Nest и Prisma.
 
 Правило: меняешь контракт — меняешь пакет и оба конца. Сервисы не импортируют код друг друга.
 

@@ -9,7 +9,7 @@
 - Kubernetes: Helm для упаковки приложений и сторонних чартов, Kustomize для overlay-паттерна. Свои сервисы — umbrella Helm chart, окружения — `base` и `overlays/dev|prod` с патчами.
 - GitOps: ArgoCD. Деплой из Git, пайплайн только собирает и пушит образы. ArgoCD синхронизирует Kustomize-overlays, сторонние компоненты ставит Helm-чартами.
 - Registry: GitLab Container Registry. Если GitLab без registry — локальный `registry:2`.
-- Auth: собственный JWT. Access-токен короткий, refresh-токен с ротацией.
+- Auth: собственный JWT на RS256. Access-токен короткий, refresh-токен с ротацией. Права — через permissions и RBAC-таблицы, не через хардкод ролей.
 - Realtime и WebSocket — вне базового объёма, возможное продолжение.
 - TLS: локальный CA через cert-manager или mkcert. Доступ по именам через `/etc/hosts`.
 - GitLab: репозиторий на gitlab.com или локальный GitLab плюс локальный runner с docker executor.
@@ -41,9 +41,12 @@ DoD: свежий клон поднимается одной командой, �
 
 ## M1. Продуктовый MVP
 
-- [ ] Auth в users-service: регистрация, логин, argon2id, JWT access (15 минут) и refresh (7 дней) с ротацией.
-- [ ] Хранение refresh-токенов и denylist в Redis. Инвалидация при logout и смене пароля.
-- [ ] JWT guard в api-gateway, роли user/admin, единый формат ошибок.
+- [x] Auth в users-service: регистрация, логин, argon2id, JWT access (15 минут) и refresh (7 дней) с ротацией.
+- [x] Хранение refresh-токенов и denylist в Redis. Инвалидация при logout и смене пароля.
+- [x] RBAC: таблицы roles, permissions, role_permissions, user_roles, сид системных ролей, permissions в JWT.
+- [x] JWT guard в api-gateway, PermissionsGuard, единый формат ошибок.
+- [x] Кросс-сервисная идентичность: `@social-network/auth`, RS256, `AuthPrincipal`/`AuthContext` в RPC, проверка по публичному ключу без общего секрета.
+- [ ] Вынести auth в отдельный `auth-service`, когда появится второй потребитель токенов; users-service пока остаётся владельцем.
 - [ ] users: профиль GET/PATCH, аватар, follow/unfollow, счётчики подписчиков, поиск по username.
 - [ ] posts: создание, редактирование, удаление, лента (свои и подписки), cursor-пагинация.
 - [ ] Like/unlike идемпотентно. Счётчики лайков обновляются через outbox и события, а не синхронно.

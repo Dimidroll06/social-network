@@ -18,13 +18,21 @@ We need authentication for the web client and API protection. Users and password
 
 ## Decision
 
-users-service handles sign-up, login, and token issuance. Passwords are hashed with argon2id. The access token lives 15 minutes, the refresh token 7 days and rotates on every use. Refresh tokens and the denylist live in Redis, with invalidation on logout and password change. api-gateway verifies the access token signature and expiry, and roles `user` and `admin` travel in claims. Signing secrets come from env and never enter Git.
+users-service handles sign-up, login, and token issuance. Passwords are hashed with argon2id. The access token lives 15 minutes, the refresh token 7 days and rotates on every use. Refresh tokens and the denylist live in Redis, with invalidation on logout and password change.
+
+Tokens are signed with RS256. Only users-service holds the private key; api-gateway and future services verify the signature with the public key. That lets new token consumers appear without sharing a secret and leaves room to extract auth into a separate service.
+
+Claims carry roles and permissions. Roles are bundles of permissions from the `roles`, `permissions`, `role_permissions`, and `user_roles` tables. The gateway checks permissions through `@RequirePermissions`, never by comparing a role code. Signing keys come from env and never enter Git.
+
+Signing and verification live in `@social-network/auth`, so services do not duplicate the code or depend on Nest.
 
 ## Consequences
 
 Easier: no external IdP, the access token is validated locally, full control over claims and the error format.
 
 Harder: security is entirely on us. We need rotation, a denylist, replay protection, careful secret storage, and tests for token expiry and revocation. Redis becomes a required auth dependency. A compromised signing key forces rotation of all sessions.
+
+RS256 keys are longer than a symmetric secret and require careful rotation. In exchange the public key can be shared with every service while the private key stays in one place.
 
 ## Links
 

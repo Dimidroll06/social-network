@@ -39,6 +39,7 @@ flowchart LR
         mq[("RabbitMQ")]
         usersdb[("PostgreSQL<br/>users")]
         postsdb[("PostgreSQL<br/>posts")]
+        redis[("Redis<br/>sessions")]
     end
 
     user -->|"HTTP :8080"| web
@@ -49,6 +50,7 @@ flowchart LR
     mq --> posts
     users --> usersdb
     posts --> postsdb
+    users --> redis
 ```
 
 External actors and systems:
@@ -72,6 +74,7 @@ flowchart TB
         mq[("RabbitMQ<br/>:5672")]
         usersdb[("PostgreSQL<br/>users")]
         postsdb[("PostgreSQL<br/>posts")]
+        redis[("Redis<br/>:6379")]
         migrator["migrator jobs<br/>prisma migrate deploy"]
     end
 
@@ -82,6 +85,7 @@ flowchart TB
     mq --> users
     mq --> posts
     users --> usersdb
+    users --> redis
     posts --> postsdb
     migrator --> usersdb
     migrator --> postsdb
@@ -91,12 +95,13 @@ flowchart TB
 | --------------- | ------------------------------------------------------ | -------------------- | ------------------------- |
 | `web`           | SPA, static files, `/api` proxy                        | HTTP :8080           | none                      |
 | `api-gateway`   | single public API entry, validation, auth, aggregation | HTTP :3001, RabbitMQ | none                      |
-| `users-service` | users, auth, profiles, follows                         | RabbitMQ, `users.*`  | PostgreSQL `users`        |
+| `users-service` | users, auth, RBAC, profiles, follows                   | RabbitMQ, `users.*`  | PostgreSQL `users`        |
 | `posts-service` | posts, likes, feed                                     | RabbitMQ, `posts.*`  | PostgreSQL `posts`        |
 | `RabbitMQ`      | RPC transport and future events                        | AMQP :5672           | queues                    |
+| `Redis`         | refresh sessions and the access-token denylist         | RESP :6379           | keys with TTL             |
 | `PostgreSQL`    | service storage                                        | SQL :5432            | two independent databases |
 
-Shared code lives in `packages/contracts`: queue names, RPC patterns, and message types. It contains no business logic and no data models.
+Shared code lives in `packages/contracts`: queue names, RPC patterns, and message types. It contains no business logic and no data models. `packages/auth` holds framework-agnostic JWT signing and verification shared by users-service and api-gateway.
 
 ## 4. Flows
 
@@ -136,7 +141,39 @@ sequenceDiagram
 
 Services also expose probes directly: `GET /health/live` and `GET /health/ready` on ports `3002` (users) and `3003` (posts). Liveness does not depend on external resources, readiness checks the service database connection.
 
-### 4.3 Asynchronous events
+### 4.3 Authentication and authorization
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant G as api-gateway
+    participant Q as RabbitMQ
+    participant U as users-service
+    participant R as Redis
+    participant DB as PostgreSQL
+
+    B->>G: POST /api/auth/login
+    G->>Q: users.auth.login
+    Q->>U: deliver
+    U->>DB: find user by email
+    U->>U: verify argon2id
+    U->>R: store refresh (jti, sid)
+    U-->>G: access + refresh + permissions
+    G-->>B: 200
+    B->>G: GET /api/auth/me + Bearer access
+    G->>G: verify RS256 and denylist
+    G-->>B: 200
+```
+
+The access token is signed with a private key and lives 15 minutes. Claims carry `sub`, `sid`, `jti`, roles, and permissions. The gateway verifies the signature with the public key, then checks the Redis denylist by `jti` and the user-wide revocation marker. Neither the database nor users-service is involved in a regular request.
+
+The refresh token lives 7 days. On refresh users-service atomically takes the `jti` from Redis and issues a new pair with the same `sid`. Reusing an old refresh token is treated as compromise: every session of that user is revoked.
+
+Login, registration, and refresh are public HTTP routes. Everything else goes through the global `JwtAuthGuard`. Access to operations is checked by `PermissionsGuard` through `@RequirePermissions`. Roles are only bundles of permissions; the code never compares `role === 'admin'`.
+
+On password change users-service revokes every refresh session and writes a `revoked-after` marker for the user. The gateway rejects access tokens issued before that marker.
+
+### 4.4 Asynchronous events
 
 In M1 likes and counters are planned to move to an outbox: the service writes an event to its database in the same transaction as the change and a separate worker publishes it. This removes the dual write to the database and the queue and enables redelivery.
 
@@ -148,6 +185,7 @@ In M1 likes and counters are planned to move to an outbox: the service writes an
 - `posts` stores `user_id` as a UUID without an FK. Referential integrity is the application's responsibility.
 - Denormalized counters are recalculated from the source of truth.
 - Shared data travels through RPC or events, never through a shared table.
+- Refresh sessions and the access-token denylist live in Redis, not in PostgreSQL. They are short-lived, keyed by token id, and expire on their own.
 
 ## 6. Deployment
 
@@ -190,9 +228,12 @@ Planned:
 
 - Only web is exposed; `backend` is an internal network.
 - Secrets come from env and are not stored in Git.
-- Own JWT is planned: short-lived access, rotating refresh.
-- Passwords use argon2id.
+- Own JWT is implemented: short-lived access, rotating refresh.
+- JWT uses RS256. Only users-service holds the private key; other services verify with the public key.
+- Passwords use argon2id with parameters picked for interactive login.
+- Permissions and roles travel in claims. Roles are assembled from database permissions, and the code checks permissions.
 - The gateway owns CORS, rate limiting, and a unified error format.
+- Redis stores refresh sessions and the denylist. Keys have a TTL; a Redis restart drops active sessions, an accepted trade-off for a learning project.
 - In Kubernetes: default-deny NetworkPolicy, PodSecurity restricted, minimal RBAC.
 
 ## 9. Trade-offs
