@@ -1,0 +1,90 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { toAuthPrincipal } from '@social-network/auth';
+import {
+  type AccessTokenClaims,
+  type AuthIdentity,
+  type AuthSession,
+  type ChangePasswordBody,
+  changePasswordBodySchema,
+  type LoginRequest,
+  loginRequestSchema,
+  type LogoutBody,
+  logoutBodySchema,
+  PERMISSIONS,
+  type RefreshRequest,
+  refreshRequestSchema,
+  type RegisterRequest,
+  registerRequestSchema,
+} from '@social-network/contracts';
+import { AuthRpcService } from './auth-rpc.service';
+import { CurrentUser } from './current-user.decorator';
+import { Public } from './public.decorator';
+import { RequirePermissions } from './permissions.decorator';
+import { TokenVerifierService } from './token-verifier.service';
+
+@Controller('auth')
+export class AuthController {
+  constructor(
+    private readonly auth: AuthRpcService,
+    private readonly tokens: TokenVerifierService,
+  ) {}
+
+  @Public()
+  @Post('register')
+  register(@Body({ schema: registerRequestSchema }) body: RegisterRequest): Promise<AuthSession> {
+    return this.auth.register(body);
+  }
+
+  @Public()
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  login(@Body({ schema: loginRequestSchema }) body: LoginRequest): Promise<AuthSession> {
+    return this.auth.login(body);
+  }
+
+  @Public()
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  refresh(@Body({ schema: refreshRequestSchema }) body: RefreshRequest): Promise<AuthSession> {
+    return this.auth.refresh(body);
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logout(
+    @CurrentUser() user: AccessTokenClaims,
+    @Body({ schema: logoutBodySchema }) body: LogoutBody,
+  ): Promise<void> {
+    await this.auth.logout({
+      auth: { principal: toAuthPrincipal(user) },
+      refreshToken: body.refreshToken,
+    });
+  }
+
+  @Post('change-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions(PERMISSIONS.AuthChangePassword)
+  async changePassword(
+    @CurrentUser() user: AccessTokenClaims,
+    @Body({ schema: changePasswordBodySchema }) body: ChangePasswordBody,
+  ): Promise<void> {
+    await this.auth.changePassword({
+      auth: { principal: toAuthPrincipal(user) },
+      currentPassword: body.currentPassword,
+      newPassword: body.newPassword,
+    });
+  }
+
+  @Get('me')
+  me(@CurrentUser() user: AccessTokenClaims): AuthIdentity {
+    return {
+      permissions: user.permissions,
+      roles: user.roles,
+      user: {
+        email: user.email,
+        id: user.sub,
+        username: user.username,
+      },
+    };
+  }
+}

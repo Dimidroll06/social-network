@@ -10,6 +10,7 @@ import {
   UsersPatterns,
 } from '@social-network/contracts';
 import { catchError, firstValueFrom, of, timeout } from 'rxjs';
+import { Public } from './auth/public.decorator';
 
 const READINESS_TIMEOUT_MS = 3000;
 
@@ -30,6 +31,7 @@ export class HealthController {
     @Inject(POSTS_SERVICE) private readonly posts: ClientProxy,
   ) {}
 
+  @Public()
   @Get('services')
   async services(): Promise<HealthServicesResponse> {
     const [users, posts] = await Promise.all([
@@ -40,6 +42,7 @@ export class HealthController {
     return { posts, users };
   }
 
+  @Public()
   @Get('ready')
   async ready(): Promise<HealthReadyResponse> {
     const checks = await Promise.all([
