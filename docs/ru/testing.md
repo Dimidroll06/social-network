@@ -28,8 +28,10 @@ pnpm --filter users-service test
 pnpm --filter api-gateway test
 pnpm --filter @social-network/auth test
 pnpm --filter @social-network/contracts test
-make test                  # то же через Makefile
+make test                  # то же через Makefile, Turbo-кеш очищается
 ```
+
+`pnpm test` отдаёт результаты из кеша Turbo, если входные файлы не менялись. Для честного прогона используй `make test`: он удаляет `.turbo/cache` перед запуском. Очистить кеш отдельно можно через `make cache-clean`.
 
 Turborepo собирает зависимости контрактов и генерирует Prisma-клиент перед тестами. Отдельно запускать `pnpm build` или `pnpm db:generate` не нужно.
 

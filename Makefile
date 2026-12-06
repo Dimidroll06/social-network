@@ -5,8 +5,9 @@ COMPOSE ?= docker compose
 DEV_OVERLAY := deploy/compose/dev.yaml
 INFRA_SERVICES := users-db posts-db rabbitmq redis
 SECRETS_DIR := .secrets
+TURBO_CACHE := .turbo/cache
 
-.PHONY: help install env auth-keys dev-env up down ps logs shell dev migrate health build lint lint-fix format check types test db-generate
+.PHONY: help install env auth-keys dev-env up down ps logs shell dev migrate health build lint lint-fix format check cache-clean types test db-generate
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -106,10 +107,13 @@ format: ## Format with Prettier
 check: ## Lint, type-check and format check
 	pnpm check
 
+cache-clean: ## Remove the local Turbo cache
+	rm -rf $(TURBO_CACHE)
+
 types: ## Type-check all packages
 	pnpm check-types
 
-test: ## Run unit and contract tests
+test: cache-clean ## Run unit and contract tests without a stale Turbo cache
 	pnpm test
 
 db-generate: ## Generate Prisma clients

@@ -119,7 +119,7 @@ make logs             # логи, SERVICE=web для одного сервиса
 make shell SERVICE=api-gateway
 make health           # /api/health/ready
 make check            # lint + check-types + format:check
-make test             # unit-тесты и проверки контрактов
+make test             # unit-тесты и проверки контрактов, Turbo-кеш очищается
 make migrate          # prisma migrate deploy в контейнерах
 ```
 
