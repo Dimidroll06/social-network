@@ -12,6 +12,7 @@ social-network/
 │   ├── users-service/        users, auth, profiles (RPC)
 │   └── posts-service/        posts and likes (RPC)
 ├── packages/
+│   ├── auth/                 RS256 JWT, shared Redis keys
 │   └── contracts/            queues, RPC patterns, shared types
 ├── deploy/
 │   ├── compose/              infra, backend, frontend, networks
@@ -41,18 +42,19 @@ social-network/
 
 ### api-gateway
 
-- Stack: NestJS, HTTP plus RabbitMQ transport.
+- Stack: NestJS, HTTP plus RabbitMQ transport, Redis.
 - The only service exposed to the outside. Validation, auth, rate limiting, response aggregation.
+- Verifies access tokens with the public key and the Redis denylist.
 - Health: `GET /health/services`, `GET /health/ready`.
 - Port: `3001`. Queue: `api-gateway`.
 
 ### users-service
 
-- Stack: NestJS, Prisma, PostgreSQL `users`.
-- Owns users, authentication, and profiles.
-- Queue: `users-service`. RPC patterns: `users.ping`, `users.readiness`.
+- Stack: NestJS, Prisma, PostgreSQL `users`, Redis.
+- Owns users, authentication, RBAC, and profiles.
+- Queue: `users-service`. RPC patterns: `users.ping`, `users.readiness`, `users.auth.*`.
 - HTTP health: `GET /health/live`, `GET /health/ready`. Port: `3002`.
-- Owns its database and never reads other services' tables.
+- Owns its database and never reads other services' tables. The only holder of the signing private key.
 
 ### posts-service
 
@@ -67,8 +69,11 @@ social-network/
 `@social-network/contracts` is the single source of truth for inter-service communication.
 
 - `common.ts`: `QUEUES`, ping/readiness types, `RpcMessage`.
+- `auth.ts`: roles, permissions, claims, `AuthPrincipal`/`AuthContext`, error codes, `RpcResult`.
 - `users.ts`: `USERS_SERVICE`, `UsersPatterns`, `UsersMessages`.
 - `posts.ts`: `POSTS_SERVICE`, `PostsPatterns`, `PostsMessages`.
+
+`@social-network/auth` holds framework-agnostic RS256 signing and verification, `AuthTokenError`, and Redis key builders. It knows nothing about Nest or Prisma.
 
 Rule: change a contract, change the package and both ends. Services do not import each other's code.
 
@@ -114,7 +119,7 @@ make logs             # logs, SERVICE=web for a single service
 make shell SERVICE=api-gateway
 make health           # /api/health/ready
 make check            # lint + check-types + format:check
-make test             # unit tests and contract checks
+make test             # unit tests and contract checks, clears the Turbo cache
 make migrate          # prisma migrate deploy in containers
 ```
 

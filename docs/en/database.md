@@ -10,17 +10,45 @@ Database of `users-service`.
 
 ```mermaid
 erDiagram
+    USER ||--o{ USER_ROLE : "has"
+    ROLE ||--o{ USER_ROLE : "granted to"
+    ROLE ||--o{ ROLE_PERMISSION : "bundles"
+    PERMISSION ||--o{ ROLE_PERMISSION : "included in"
+
     USER {
         uuidv7 id PK
         string email UK
-        string username
+        string username UK
         string password_hash
         timestamp created_at
         timestamp updated_at
     }
+    ROLE {
+        uuidv7 id PK
+        string code UK
+        string name
+        boolean is_system
+    }
+    PERMISSION {
+        uuidv7 id PK
+        string code UK
+        string description
+    }
+    USER_ROLE {
+        uuidv7 user_id PK, FK
+        uuidv7 role_id PK, FK
+    }
+    ROLE_PERMISSION {
+        uuidv7 role_id PK, FK
+        uuidv7 permission_id PK, FK
+    }
 ```
 
-Migration: `apps/users-service/prisma/migrations`. Schema: `apps/users-service/prisma/schema.prisma`.
+`roles` are bundles of permissions. The seed creates two system roles: `user` and `admin`. `admin` gets every permission, `user` gets everything except `admin:manage`. Code never checks a role code, only permissions from the JWT.
+
+RBAC migration: `apps/users-service/prisma/migrations/20261206000000_rbac_auth`. It also fills the role and permission dictionaries. Schema: `apps/users-service/prisma/schema.prisma`.
+
+Refresh sessions and the denylist are not stored in PostgreSQL. They live in Redis with TTLs: `auth:refresh:{jti}`, `auth:refresh:user:{userId}`, `auth:refresh:used:{jti}`, `auth:access:denied:{jti}`, `auth:user:revoked-after:{userId}`.
 
 ## posts
 
@@ -72,6 +100,7 @@ Migration: `apps/posts-service/prisma/migrations`. Schema: `apps/posts-service/p
 
 ## Planned changes
 
-- `users`: `follows`, `refresh_tokens` or refresh tokens in Redis, profile and avatar fields.
+- `users`: `follows`, profile and avatar fields.
 - `posts`: media attachments, soft delete, feed indexes.
 - Outbox and idempotency key tables in both databases.
+- `users`: role management through the API and an audit trail. Currently roles change only through migrations.

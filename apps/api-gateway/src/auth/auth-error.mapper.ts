@@ -1,0 +1,40 @@
+/* eslint-disable typescript/switch-exhaustiveness-check, unicorn/switch-case-braces */
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  InternalServerErrorException,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { AUTH_ERROR_CODES, type RpcError } from '@social-network/contracts';
+
+export function toHttpException(error: RpcError): HttpException {
+  const response = {
+    code: error.code,
+    message: error.message,
+  };
+
+  switch (error.code) {
+    case AUTH_ERROR_CODES.CurrentPasswordInvalid:
+      return new BadRequestException(response);
+    case AUTH_ERROR_CODES.EmailTaken:
+    case AUTH_ERROR_CODES.UsernameTaken:
+      return new ConflictException(response);
+    case AUTH_ERROR_CODES.InvalidCredentials:
+    case AUTH_ERROR_CODES.InvalidToken:
+    case AUTH_ERROR_CODES.RefreshReused:
+    case AUTH_ERROR_CODES.TokenExpired:
+    case AUTH_ERROR_CODES.Unauthorized:
+      return new UnauthorizedException(response);
+    case AUTH_ERROR_CODES.PermissionDenied:
+      return new ForbiddenException(response);
+    case 'service_unavailable':
+      return new ServiceUnavailableException(response);
+    case 'internal_error':
+      return new InternalServerErrorException(response);
+    default:
+      return new BadRequestException(response);
+  }
+}

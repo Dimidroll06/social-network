@@ -17,10 +17,22 @@
 
 - `apps/web` — React 19, Vite, nginx.
 - `apps/api-gateway` — NestJS, HTTP и RabbitMQ, единственная внешняя точка входа.
-- `apps/users-service` — NestJS, Prisma, PostgreSQL.
+- `apps/users-service` — NestJS, Prisma, PostgreSQL, владелец auth и приватного ключа подписи.
 - `apps/posts-service` — NestJS, Prisma, PostgreSQL.
 - `packages/contracts` — общие очереди, RPC-паттерны и типы.
+- `packages/auth` — RS256 JWT и общие ключи Redis.
+- Redis — refresh-сессии и denylist access-токенов.
 - pnpm workspaces и Turborepo для сборки.
+
+## Аутентификация
+
+`users-service` выдаёт access-токен на 15 минут и refresh на 7 дней с ротацией. Access подписан RS256; остальные сервисы проверяют его публичным ключом. Refresh-сессии и denylist лежат в Redis.
+
+Права проверяются по permissions, а не по коду роли. В claims едут роли и permissions; gateway использует глобальный `JwtAuthGuard` и `PermissionsGuard`.
+
+Локальные ключи создаёт `make auth-keys`, он же кладёт base64-значения в `.env`. `make up` и `make dev` вызывают его сами. Ключи лежат в `.secrets/` и в Git не попадают.
+
+Маршруты: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `POST /api/auth/change-password`, `GET /api/auth/me`.
 
 ## Быстрый старт
 
@@ -54,10 +66,10 @@ make down
 make install      # pnpm install
 make dev          # инфраструктура в Docker + pnpm dev
 make check        # lint + check-types + format:check
-make test         # unit-тесты и проверки контрактов
+make test         # unit-тесты и проверки контрактов, Turbo-кеш очищается
 ```
 
-`make dev` поднимает Postgres и RabbitMQ через `deploy/compose/dev.yaml`, публикует порты 5433, 5434 и 5672 и пишет отдельные `.env` в `apps/users-service`, `apps/posts-service` и `apps/web`. Затем запускается `pnpm dev` в watch-режиме.
+`make dev` поднимает PostgreSQL, RabbitMQ и Redis через `deploy/compose/dev.yaml`, публикует порты 5433, 5434, 5672 и 6379 и пишет отдельные `.env` в `apps/users-service`, `apps/api-gateway`, `apps/posts-service` и `apps/web`. Затем запускается `pnpm dev` в watch-режиме.
 
 Те же команды без Makefile:
 

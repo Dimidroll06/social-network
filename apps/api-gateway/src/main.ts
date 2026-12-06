@@ -1,3 +1,5 @@
+/* eslint-disable eslint/max-statements */
+import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { type MicroserviceOptions, Transport } from '@nestjs/microservices';
@@ -11,6 +13,7 @@ const PREFETCH_COUNT = 10;
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(app.get(Logger));
+  app.useGlobalPipes(new StandardSchemaValidationPipe());
   await app.init();
 
   const config = app.get<ConfigService<Env, true>>(ConfigService);
