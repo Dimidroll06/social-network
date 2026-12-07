@@ -5,10 +5,11 @@ import {
   ForbiddenException,
   HttpException,
   InternalServerErrorException,
+  NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { AUTH_ERROR_CODES, type RpcError } from '@social-network/contracts';
+import { AUTH_ERROR_CODES, type RpcError, USER_ERROR_CODES } from '@social-network/contracts';
 
 export function toHttpException(error: RpcError): HttpException {
   const response = {
@@ -30,6 +31,15 @@ export function toHttpException(error: RpcError): HttpException {
       return new UnauthorizedException(response);
     case AUTH_ERROR_CODES.PermissionDenied:
       return new ForbiddenException(response);
+    case USER_ERROR_CODES.NotFound:
+    case 'not_found':
+      return new NotFoundException(response);
+    case USER_ERROR_CODES.FollowSelf:
+    case 'bad_request':
+    case 'validation_error':
+      return new BadRequestException(response);
+    case 'conflict':
+      return new ConflictException(response);
     case 'service_unavailable':
       return new ServiceUnavailableException(response);
     case 'internal_error':

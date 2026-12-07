@@ -11,7 +11,7 @@ import {
   type SuccessResponse,
 } from '@social-network/contracts';
 import { firstValueFrom, timeout } from 'rxjs';
-import { toHttpException } from './auth-error.mapper';
+import { toHttpException } from '../common/rpc-error.mapper';
 
 const RPC_TIMEOUT_MS = 5000;
 

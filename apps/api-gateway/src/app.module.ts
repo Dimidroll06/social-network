@@ -2,8 +2,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
-import { ClientsModule, Transport } from '@nestjs/microservices';
-import { AUTH_SERVICE, POSTS_SERVICE, QUEUES, USERS_SERVICE } from '@social-network/contracts';
 import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -14,6 +12,8 @@ import { ApiExceptionFilter } from './common/api-exception.filter';
 import { type Env, envSchema } from './config/env';
 import { HealthController } from './health.controller';
 import { RedisModule } from './redis/redis.module';
+import { UsersModule } from './users/users.module';
+import { RpcModule } from './rpc/rpc.module';
 
 @Module({
   controllers: [AppController, HealthController],
@@ -36,54 +36,18 @@ import { RedisModule } from './redis/redis.module';
         },
       }),
     }),
-    ClientsModule.registerAsync([
-      {
-        inject: [ConfigService],
-        name: AUTH_SERVICE,
-        useFactory: (config: ConfigService<Env, true>) => ({
-          options: {
-            queue: QUEUES.auth,
-            queueOptions: { durable: true },
-            urls: [config.get('RABBITMQ_URL', { infer: true })],
-          },
-          transport: Transport.RMQ,
-        }),
-      },
-      {
-        inject: [ConfigService],
-        name: USERS_SERVICE,
-        useFactory: (config: ConfigService<Env, true>) => ({
-          options: {
-            queue: QUEUES.users,
-            queueOptions: { durable: true },
-            urls: [config.get('RABBITMQ_URL', { infer: true })],
-          },
-          transport: Transport.RMQ,
-        }),
-      },
-      {
-        inject: [ConfigService],
-        name: POSTS_SERVICE,
-        useFactory: (config: ConfigService<Env, true>) => ({
-          options: {
-            queue: QUEUES.posts,
-            queueOptions: { durable: true },
-            urls: [config.get('RABBITMQ_URL', { infer: true })],
-          },
-          transport: Transport.RMQ,
-        }),
-      },
-    ]),
+    UsersModule,
+    RpcModule,
   ],
   providers: [
     AppService,
     {
       provide: APP_GUARD,
-      useClass: JwtAuthGuard,
+      useExisting: JwtAuthGuard,
     },
     {
       provide: APP_GUARD,
-      useClass: PermissionsGuard,
+      useExisting: PermissionsGuard,
     },
     {
       provide: APP_FILTER,
