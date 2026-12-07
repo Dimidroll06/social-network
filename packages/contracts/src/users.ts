@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   type AuthSession,
   authSessionSchema,
@@ -5,10 +6,8 @@ import {
   changePasswordRequestSchema,
   type LoginRequest,
   loginRequestSchema,
-  type LogoutRequest,
-  logoutRequestSchema,
-  type RefreshRequest,
-  refreshRequestSchema,
+  type PublicUser,
+  publicUserSchema,
   type RegisterRequest,
   registerRequestSchema,
   type RpcResult,
@@ -31,14 +30,19 @@ import {
 /** Nest DI token for the users-service client. */
 export const USERS_SERVICE = QUEUES.users;
 
+export const findUserByIdRequestSchema = z.strictObject({
+  id: z.uuid(),
+});
+
+export type FindUserByIdRequest = z.infer<typeof findUserByIdRequestSchema>;
+
 export const UsersPatterns = {
-  ChangePassword: 'users.auth.changePassword',
-  Login: 'users.auth.login',
-  Logout: 'users.auth.logout',
+  ChangePassword: 'users.changePassword',
+  IdentityFindById: 'users.identity.findById',
+  Login: 'users.login',
   Ping: 'users.ping',
   Readiness: 'users.readiness',
-  Refresh: 'users.auth.refresh',
-  Register: 'users.auth.register',
+  Register: 'users.register',
 } as const;
 
 export type UsersPattern = (typeof UsersPatterns)[keyof typeof UsersPatterns];
@@ -46,9 +50,8 @@ export type UsersPattern = (typeof UsersPatterns)[keyof typeof UsersPatterns];
 export interface UsersMessages {
   [UsersPatterns.Register]: RpcMessage<RegisterRequest, RpcResult<AuthSession>>;
   [UsersPatterns.Login]: RpcMessage<LoginRequest, RpcResult<AuthSession>>;
-  [UsersPatterns.Refresh]: RpcMessage<RefreshRequest, RpcResult<AuthSession>>;
-  [UsersPatterns.Logout]: RpcMessage<LogoutRequest, RpcResult<SuccessResponse>>;
   [UsersPatterns.ChangePassword]: RpcMessage<ChangePasswordRequest, RpcResult<SuccessResponse>>;
+  [UsersPatterns.IdentityFindById]: RpcMessage<FindUserByIdRequest, RpcResult<PublicUser>>;
   [UsersPatterns.Ping]: RpcMessage<ServicePingRequest, ServicePingResponse>;
   [UsersPatterns.Readiness]: RpcMessage<ServicePingRequest, ServiceReadinessResponse>;
 }
@@ -62,17 +65,13 @@ export const usersContract = {
     request: loginRequestSchema,
     response: rpcResultSchema(authSessionSchema),
   },
-  [UsersPatterns.Refresh]: {
-    request: refreshRequestSchema,
-    response: rpcResultSchema(authSessionSchema),
-  },
-  [UsersPatterns.Logout]: {
-    request: logoutRequestSchema,
-    response: rpcResultSchema(successResponseSchema),
-  },
   [UsersPatterns.ChangePassword]: {
     request: changePasswordRequestSchema,
     response: rpcResultSchema(successResponseSchema),
+  },
+  [UsersPatterns.IdentityFindById]: {
+    request: findUserByIdRequestSchema,
+    response: rpcResultSchema(publicUserSchema),
   },
   [UsersPatterns.Ping]: {
     request: servicePingRequestSchema,

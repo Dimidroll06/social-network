@@ -13,6 +13,7 @@ describe('QUEUES', () => {
   it('keeps the queue names stable', () => {
     expect.hasAssertions();
     expect(QUEUES).toStrictEqual({
+      auth: 'auth-service',
       gateway: 'api-gateway',
       posts: 'posts-service',
       users: 'users-service',
