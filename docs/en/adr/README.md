@@ -24,6 +24,7 @@ ADRs record significant architectural decisions and their consequences. The form
 | [0006](0006-helm-kustomize-gitops.md)    | Helm, Kustomize, and ArgoCD for deployment     | accepted |
 | [0007](0007-own-jwt-auth.md)             | Own JWT with rotating refresh tokens           | accepted |
 | [0008](0008-testing-strategy.md)         | Unit, contracts, and deferred e2e              | accepted |
+| [0009](0009-extract-auth-service.md)     | Extract auth-service from users-service        | accepted |
 
 ## Template
 

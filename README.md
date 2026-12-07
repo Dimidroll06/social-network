@@ -17,7 +17,8 @@
 
 - `apps/web` — React 19, Vite, nginx.
 - `apps/api-gateway` — NestJS, HTTP и RabbitMQ, единственная внешняя точка входа.
-- `apps/users-service` — NestJS, Prisma, PostgreSQL, владелец auth и приватного ключа подписи.
+- `apps/auth-service` — NestJS, Prisma, PostgreSQL, владелец токенов, сессий, RBAC и приватного ключа подписи.
+- `apps/users-service` — NestJS, Prisma, PostgreSQL, владелец identity, паролей и профилей.
 - `apps/posts-service` — NestJS, Prisma, PostgreSQL.
 - `packages/contracts` — общие очереди, RPC-паттерны и типы.
 - `packages/auth` — RS256 JWT и общие ключи Redis.
@@ -26,9 +27,11 @@
 
 ## Аутентификация
 
-`users-service` выдаёт access-токен на 15 минут и refresh на 7 дней с ротацией. Access подписан RS256; остальные сервисы проверяют его публичным ключом. Refresh-сессии и denylist лежат в Redis.
+`auth-service` выдаёт access-токен на 15 минут и refresh на 7 дней с ротацией. Access подписан RS256; остальные сервисы проверяют его публичным ключом. Refresh-сессии и denylist лежат в Redis.
 
-Права проверяются по permissions, а не по коду роли. В claims едут роли и permissions; gateway использует глобальный `JwtAuthGuard` и `PermissionsGuard`.
+`users-service` владеет identity и паролями: регистрация, логин и смена пароля идут туда. После проверки argon2id он просит `auth-service` выпустить сессию. `auth-service` владеет ролями, permissions и приватным ключом; `refresh` и `logout` обслуживает он же.
+
+Права проверяются по permissions, а не по коду роли. В claims едут роли и permissions; gateway использует глобальный `JwtAuthGuard` и `PermissionsGuard`. Внутренние сервисы могут спросить права через `auth.checkPermission`.
 
 Локальные ключи создаёт `make auth-keys`, он же кладёт base64-значения в `.env`. `make up` и `make dev` вызывают его сами. Ключи лежат в `.secrets/` и в Git не попадают.
 
@@ -50,7 +53,7 @@ Web: `http://localhost:8080`. API идёт через тот же nginx по п�
 make health
 ```
 
-При `make dev` пробы сервисов доступны напрямую: `http://localhost:3002/health/ready` и `http://localhost:3003/health/ready`.
+При `make dev` пробы сервисов доступны напрямую: `http://localhost:3002/health/ready`, `http://localhost:3003/health/ready` и `http://localhost:3004/health/ready`.
 
 Остановка:
 
@@ -69,7 +72,7 @@ make check        # lint + check-types + format:check
 make test         # unit-тесты и проверки контрактов, Turbo-кеш очищается
 ```
 
-`make dev` поднимает PostgreSQL, RabbitMQ и Redis через `deploy/compose/dev.yaml`, публикует порты 5433, 5434, 5672 и 6379 и пишет отдельные `.env` в `apps/users-service`, `apps/api-gateway`, `apps/posts-service` и `apps/web`. Затем запускается `pnpm dev` в watch-режиме.
+`make dev` поднимает PostgreSQL, RabbitMQ и Redis через `deploy/compose/dev.yaml`, публикует порты 5433, 5434, 5435, 5672 и 6379 и пишет отдельные `.env` в `apps/auth-service`, `apps/users-service`, `apps/api-gateway`, `apps/posts-service` и `apps/web`. Затем запускается `pnpm dev` в watch-режиме.
 
 Те же команды без Makefile:
 

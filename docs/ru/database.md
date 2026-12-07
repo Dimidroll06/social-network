@@ -4,25 +4,16 @@
 
 У каждого сервиса своя PostgreSQL-база. Сервисы не ходят в чужие базы, внешних ключей между базами нет. Идентификаторы — UUIDv7, генерируются Prisma. Время хранится в UTC.
 
-## users
+## auth
 
-База сервиса `users-service`.
+База сервиса `auth-service`. Здесь только RBAC: роли, permissions и их связи. Пользователей и паролей нет.
 
 ```mermaid
 erDiagram
-    USER ||--o{ USER_ROLE : "has"
     ROLE ||--o{ USER_ROLE : "granted to"
     ROLE ||--o{ ROLE_PERMISSION : "bundles"
     PERMISSION ||--o{ ROLE_PERMISSION : "included in"
 
-    USER {
-        uuidv7 id PK
-        string email UK
-        string username UK
-        string password_hash
-        timestamp created_at
-        timestamp updated_at
-    }
     ROLE {
         uuidv7 id PK
         string code UK
@@ -35,7 +26,7 @@ erDiagram
         string description
     }
     USER_ROLE {
-        uuidv7 user_id PK, FK
+        uuidv7 user_id PK
         uuidv7 role_id PK, FK
     }
     ROLE_PERMISSION {
@@ -44,11 +35,33 @@ erDiagram
     }
 ```
 
+`user_roles.user_id` — UUID пользователя из базы `users`, без внешнего ключа. Ссылочную целостность держит приложение: при удалении identity users-service вызывает `auth.removeUser`.
+
 `roles` — наборы permissions. Сид создаёт две системные роли: `user` и `admin`. `admin` получает все permissions, `user` — всё, кроме `admin:manage`. Код не проверяет код роли, только permissions из JWT.
 
-Миграция с RBAC: `apps/users-service/prisma/migrations/20261206000000_rbac_auth`. Она же наполняет справочники ролей и permissions. Схема: `apps/users-service/prisma/schema.prisma`.
+Миграция: `apps/auth-service/prisma/migrations/20261207000000_rbac_init`. Схема: `apps/auth-service/prisma/schema.prisma`.
 
 Refresh-сессии и denylist в PostgreSQL не хранятся. Они лежат в Redis с TTL: `auth:refresh:{jti}`, `auth:refresh:user:{userId}`, `auth:refresh:used:{jti}`, `auth:access:denied:{jti}`, `auth:user:revoked-after:{userId}`.
+
+## users
+
+База сервиса `users-service`. Identity, пароли и профиль.
+
+```mermaid
+erDiagram
+    USER {
+        uuidv7 id PK
+        string email UK
+        string username UK
+        string password_hash
+        timestamp created_at
+        timestamp updated_at
+    }
+```
+
+`email` и `username` уникальны. `password_hash` — argon2id. Хеш не покидает сервис: auth-service получает только `id`, `email`, `username` и `created_at` через `users.identity.findById`.
+
+RBAC-таблиц здесь больше нет: миграция `20261207000000_drop_rbac` удалила `roles`, `permissions`, `role_permissions`, `user_roles`. Схема: `apps/users-service/prisma/schema.prisma`.
 
 ## posts
 
@@ -101,6 +114,6 @@ erDiagram
 ## Планируемые изменения
 
 - `users`: `follows` (подписки), поля профиля и аватара.
+- `auth`: аудит изменений ролей, API управления ролями.
 - `posts`: медиа-вложения, мягкое удаление, индексы под ленту.
-- Служебные таблицы outbox и idempotency keys в обеих базах.
-- `users`: управление ролями через API и аудит изменений. Сейчас роли меняются только миграцией.
+- Служебные таблицы outbox и idempotency keys в базах сервисов.

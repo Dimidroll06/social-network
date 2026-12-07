@@ -34,9 +34,11 @@ flowchart LR
     subgraph system["social-network"]
         web["web<br/>React + nginx"]
         gateway["api-gateway<br/>NestJS"]
+        auth["auth-service<br/>NestJS"]
         users["users-service<br/>NestJS"]
         posts["posts-service<br/>NestJS"]
         mq[("RabbitMQ")]
+        authdb[("PostgreSQL<br/>auth")]
         usersdb[("PostgreSQL<br/>users")]
         postsdb[("PostgreSQL<br/>posts")]
         redis[("Redis<br/>sessions")]
@@ -44,13 +46,16 @@ flowchart LR
 
     user -->|"HTTP :8080"| web
     web -->|"proxy /api"| gateway
+    gateway -->|"RPC auth.*"| mq
     gateway -->|"RPC users.*"| mq
     gateway -->|"RPC posts.*"| mq
+    mq --> auth
     mq --> users
     mq --> posts
+    auth --> authdb
+    auth --> redis
     users --> usersdb
     posts --> postsdb
-    users --> redis
 ```
 
 External actors and systems:
@@ -69,9 +74,11 @@ flowchart TB
 
     subgraph backend["backend network (internal)"]
         gateway["api-gateway<br/>HTTP :3001<br/>queue api-gateway"]
-        users["users-service<br/>queue users-service<br/>no HTTP port"]
-        posts["posts-service<br/>queue posts-service<br/>no HTTP port"]
+        auth["auth-service<br/>queue auth-service<br/>HTTP :3004"]
+        users["users-service<br/>queue users-service<br/>HTTP :3002"]
+        posts["posts-service<br/>queue posts-service<br/>HTTP :3003"]
         mq[("RabbitMQ<br/>:5672")]
+        authdb[("PostgreSQL<br/>auth")]
         usersdb[("PostgreSQL<br/>users")]
         postsdb[("PostgreSQL<br/>posts")]
         redis[("Redis<br/>:6379")]
@@ -80,28 +87,34 @@ flowchart TB
 
     browser["Browser"] --> web
     web -->|"/api"| gateway
-    gateway -->|"users.ping<br/>users.readiness"| mq
+    gateway -->|"auth.refresh<br/>auth.logout<br/>auth.ping"| mq
+    gateway -->|"users.register<br/>users.login<br/>users.ping"| mq
     gateway -->|"posts.ping<br/>posts.readiness"| mq
+    mq --> auth
     mq --> users
     mq --> posts
+    auth --> authdb
+    auth --> redis
+    auth -->|"users.identity.findById"| mq
     users --> usersdb
-    users --> redis
     posts --> postsdb
+    migrator --> authdb
     migrator --> usersdb
     migrator --> postsdb
 ```
 
-| Container       | Responsibility                                         | Interfaces           | Data                      |
-| --------------- | ------------------------------------------------------ | -------------------- | ------------------------- |
-| `web`           | SPA, static files, `/api` proxy                        | HTTP :8080           | none                      |
-| `api-gateway`   | single public API entry, validation, auth, aggregation | HTTP :3001, RabbitMQ | none                      |
-| `users-service` | users, auth, RBAC, profiles, follows                   | RabbitMQ, `users.*`  | PostgreSQL `users`        |
-| `posts-service` | posts, likes, feed                                     | RabbitMQ, `posts.*`  | PostgreSQL `posts`        |
-| `RabbitMQ`      | RPC transport and future events                        | AMQP :5672           | queues                    |
-| `Redis`         | refresh sessions and the access-token denylist         | RESP :6379           | keys with TTL             |
-| `PostgreSQL`    | service storage                                        | SQL :5432            | two independent databases |
+| Container       | Responsibility                                         | Interfaces           | Data                        |
+| --------------- | ------------------------------------------------------ | -------------------- | --------------------------- |
+| `web`           | SPA, static files, `/api` proxy                        | HTTP :8080           | none                        |
+| `api-gateway`   | single public API entry, validation, auth, aggregation | HTTP :3001, RabbitMQ | none                        |
+| `auth-service`  | tokens, refresh sessions, denylist, RBAC               | RabbitMQ, `auth.*`   | PostgreSQL `auth`           |
+| `users-service` | identity, passwords, profiles, follows                 | RabbitMQ, `users.*`  | PostgreSQL `users`          |
+| `posts-service` | posts, likes, feed                                     | RabbitMQ, `posts.*`  | PostgreSQL `posts`          |
+| `RabbitMQ`      | RPC transport and future events                        | AMQP :5672           | queues                      |
+| `Redis`         | refresh sessions and the access-token denylist         | RESP :6379           | keys with TTL               |
+| `PostgreSQL`    | service storage                                        | SQL :5432            | three independent databases |
 
-Shared code lives in `packages/contracts`: queue names, RPC patterns, and message types. It contains no business logic and no data models. `packages/auth` holds framework-agnostic JWT signing and verification shared by users-service and api-gateway.
+Shared code lives in `packages/contracts`: queue names, RPC patterns, and message types. It contains no business logic and no data models. `packages/auth` holds framework-agnostic JWT signing and verification shared by auth-service and api-gateway.
 
 ## 4. Flows
 
@@ -137,9 +150,9 @@ sequenceDiagram
     W-->>B: JSON
 ```
 
-`GET /health/services` checks service availability through ping. `GET /health/ready` also checks the database and returns `503` when at least one service is not ready. The check timeout is 3 seconds.
+`GET /health/services` checks auth, users, and posts availability through ping. `GET /health/ready` also checks the database and returns `503` when at least one service is not ready. The check timeout is 3 seconds.
 
-Services also expose probes directly: `GET /health/live` and `GET /health/ready` on ports `3002` (users) and `3003` (posts). Liveness does not depend on external resources, readiness checks the service database connection.
+Services also expose probes directly: `GET /health/live` and `GET /health/ready` on ports `3004` (auth), `3002` (users), and `3003` (posts). Liveness does not depend on external resources, readiness checks the service database connection.
 
 ### 4.3 Authentication and authorization
 
@@ -149,29 +162,37 @@ sequenceDiagram
     participant G as api-gateway
     participant Q as RabbitMQ
     participant U as users-service
+    participant A as auth-service
     participant R as Redis
-    participant DB as PostgreSQL
+    participant UDB as PostgreSQL users
+    participant ADB as PostgreSQL auth
 
     B->>G: POST /api/auth/login
-    G->>Q: users.auth.login
+    G->>Q: users.login
     Q->>U: deliver
-    U->>DB: find user by email
+    U->>UDB: find user by email
     U->>U: verify argon2id
-    U->>R: store refresh (jti, sid)
-    U-->>G: access + refresh + permissions
+    U->>Q: auth.issueSession
+    Q->>A: deliver
+    A->>ADB: roles and permissions
+    A->>R: store refresh (jti, sid)
+    A-->>U: access + refresh + permissions
+    U-->>G: session
     G-->>B: 200
     B->>G: GET /api/auth/me + Bearer access
     G->>G: verify RS256 and denylist
     G-->>B: 200
 ```
 
-The access token is signed with a private key and lives 15 minutes. Claims carry `sub`, `sid`, `jti`, roles, and permissions. The gateway verifies the signature with the public key, then checks the Redis denylist by `jti` and the user-wide revocation marker. Neither the database nor users-service is involved in a regular request.
+The access token is signed with the auth-service private key and lives 15 minutes. Claims carry `sub`, `sid`, `jti`, roles, and permissions. The gateway verifies the signature with the public key, then checks the Redis denylist by `jti` and the user-wide revocation marker. Neither the database nor auth-service is involved in a regular request.
 
-The refresh token lives 7 days. On refresh users-service atomically takes the `jti` from Redis and issues a new pair with the same `sid`. Reusing an old refresh token is treated as compromise: every session of that user is revoked.
+The refresh token lives 7 days. `POST /auth/refresh` goes to auth-service: it atomically takes the `jti` from Redis, asks users-service for the current identity through `users.identity.findById`, rebuilds permissions from its own database, and issues a new pair with the same `sid`. Reusing an old refresh token is treated as compromise: every session of that user is revoked.
 
-Login, registration, and refresh are public HTTP routes. Everything else goes through the global `JwtAuthGuard`. Access to operations is checked by `PermissionsGuard` through `@RequirePermissions`. Roles are only bundles of permissions; the code never compares `role === 'admin'`.
+Sign-up and login go to users-service, which owns email, username, and password_hash. Passwords are hashed with argon2id. After verifying the password, users-service calls `auth.issueSession`; on sign-up auth-service grants the `user` role. If session issuance fails, users-service best-effort deletes the identity and the role.
 
-On password change users-service revokes every refresh session and writes a `revoked-after` marker for the user. The gateway rejects access tokens issued before that marker.
+`POST /auth/logout` and `POST /auth/refresh` are public gateway routes; `POST /auth/change-password` requires an access token and goes to users-service. Other routes pass through the global `JwtAuthGuard`. `PermissionsGuard` checks access through the `@RequirePermissions` decorator. Roles are only permission bundles; the code never compares `role === 'admin'`.
+
+On password change users-service updates the hash and calls `auth.revokeUserSessions`. auth-service deletes refresh sessions and sets the `revoked-after` marker. The gateway rejects access tokens issued before that marker. Internal services can check permissions through `auth.checkPermission`.
 
 ### 4.4 Asynchronous events
 

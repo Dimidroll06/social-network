@@ -34,9 +34,11 @@ flowchart LR
     subgraph system["social-network"]
         web["web<br/>React + nginx"]
         gateway["api-gateway<br/>NestJS"]
+        auth["auth-service<br/>NestJS"]
         users["users-service<br/>NestJS"]
         posts["posts-service<br/>NestJS"]
         mq[("RabbitMQ")]
+        authdb[("PostgreSQL<br/>auth")]
         usersdb[("PostgreSQL<br/>users")]
         postsdb[("PostgreSQL<br/>posts")]
         redis[("Redis<br/>sessions")]
@@ -44,13 +46,16 @@ flowchart LR
 
     user -->|"HTTP :8080"| web
     web -->|"proxy /api"| gateway
+    gateway -->|"RPC auth.*"| mq
     gateway -->|"RPC users.*"| mq
     gateway -->|"RPC posts.*"| mq
+    mq --> auth
     mq --> users
     mq --> posts
+    auth --> authdb
+    auth --> redis
     users --> usersdb
     posts --> postsdb
-    users --> redis
 ```
 
 Внешние акторы и системы:
@@ -69,9 +74,11 @@ flowchart TB
 
     subgraph backend["backend network (internal)"]
         gateway["api-gateway<br/>HTTP :3001<br/>queue api-gateway"]
-        users["users-service<br/>queue users-service<br/>no HTTP port"]
-        posts["posts-service<br/>queue posts-service<br/>no HTTP port"]
+        auth["auth-service<br/>queue auth-service<br/>HTTP :3004"]
+        users["users-service<br/>queue users-service<br/>HTTP :3002"]
+        posts["posts-service<br/>queue posts-service<br/>HTTP :3003"]
         mq[("RabbitMQ<br/>:5672")]
+        authdb[("PostgreSQL<br/>auth")]
         usersdb[("PostgreSQL<br/>users")]
         postsdb[("PostgreSQL<br/>posts")]
         redis[("Redis<br/>:6379")]
@@ -80,13 +87,18 @@ flowchart TB
 
     browser["Браузер"] --> web
     web -->|"/api"| gateway
-    gateway -->|"users.ping<br/>users.readiness"| mq
+    gateway -->|"auth.refresh<br/>auth.logout<br/>auth.ping"| mq
+    gateway -->|"users.register<br/>users.login<br/>users.ping"| mq
     gateway -->|"posts.ping<br/>posts.readiness"| mq
+    mq --> auth
     mq --> users
     mq --> posts
+    auth --> authdb
+    auth --> redis
+    auth -->|"users.identity.findById"| mq
     users --> usersdb
-    users --> redis
     posts --> postsdb
+    migrator --> authdb
     migrator --> usersdb
     migrator --> postsdb
 ```
@@ -95,13 +107,14 @@ flowchart TB
 | --------------- | ---------------------------------------------------------- | -------------------- | -------------------- |
 | `web`           | SPA, статика, прокси `/api`                                | HTTP :8080           | нет                  |
 | `api-gateway`   | единственная внешняя точка API, валидация, auth, агрегация | HTTP :3001, RabbitMQ | нет                  |
-| `users-service` | пользователи, auth, RBAC, профили, подписки                | RabbitMQ, `users.*`  | PostgreSQL `users`   |
+| `auth-service`  | токены, refresh-сессии, denylist, RBAC                     | RabbitMQ, `auth.*`   | PostgreSQL `auth`    |
+| `users-service` | identity, пароли, профили, подписки                        | RabbitMQ, `users.*`  | PostgreSQL `users`   |
 | `posts-service` | посты, лайки, лента                                        | RabbitMQ, `posts.*`  | PostgreSQL `posts`   |
 | `RabbitMQ`      | транспорт RPC и будущих событий                            | AMQP :5672           | очереди              |
 | `Redis`         | refresh-сессии и denylist access-токенов                   | RESP :6379           | ключи с TTL          |
-| `PostgreSQL`    | хранилище сервисов                                         | SQL :5432            | две независимые базы |
+| `PostgreSQL`    | хранилище сервисов                                         | SQL :5432            | три независимые базы |
 
-Общий код лежит в `packages/contracts`: имена очередей, RPC-паттерны и типы сообщений. Бизнес-логики и моделей данных там нет. `packages/auth` содержит каркас-независимые подпись и проверку JWT, которыми пользуются users-service и api-gateway.
+Общий код лежит в `packages/contracts`: имена очередей, RPC-паттерны и типы сообщений. Бизнес-логики и моделей данных там нет. `packages/auth` содержит каркас-независимые подпись и проверку JWT, которыми пользуются auth-service и api-gateway.
 
 ## 4. Потоки
 
@@ -137,9 +150,9 @@ sequenceDiagram
     W-->>B: JSON
 ```
 
-`GET /health/services` проверяет доступность сервисов через ping. `GET /health/ready` дополнительно проверяет БД и возвращает `503`, если хотя бы один сервис не готов. Таймаут проверки — 3 секунды.
+`GET /health/services` проверяет доступность auth, users и posts через ping. `GET /health/ready` дополнительно проверяет БД и возвращает `503`, если хотя бы один сервис не готов. Таймаут проверки — 3 секунды.
 
-Сервисы отдают пробы и напрямую: `GET /health/live` и `GET /health/ready` на портах `3002` (users) и `3003` (posts). Liveness не зависит от внешних ресурсов, readiness проверяет подключение к своей БД.
+Сервисы отдают пробы и напрямую: `GET /health/live` и `GET /health/ready` на портах `3004` (auth), `3002` (users) и `3003` (posts). Liveness не зависит от внешних ресурсов, readiness проверяет подключение к своей БД.
 
 ### 4.3 Аутентификация и авторизация
 
@@ -149,29 +162,37 @@ sequenceDiagram
     participant G as api-gateway
     participant Q as RabbitMQ
     participant U as users-service
+    participant A as auth-service
     participant R as Redis
-    participant DB as PostgreSQL
+    participant UDB as PostgreSQL users
+    participant ADB as PostgreSQL auth
 
     B->>G: POST /api/auth/login
-    G->>Q: users.auth.login
+    G->>Q: users.login
     Q->>U: deliver
-    U->>DB: найти пользователя по email
+    U->>UDB: найти пользователя по email
     U->>U: проверить argon2id
-    U->>R: сохранить refresh (jti, sid)
-    U-->>G: access + refresh + permissions
+    U->>Q: auth.issueSession
+    Q->>A: deliver
+    A->>ADB: роли и permissions
+    A->>R: сохранить refresh (jti, sid)
+    A-->>U: access + refresh + permissions
+    U-->>G: сессия
     G-->>B: 200
     B->>G: GET /api/auth/me + Bearer access
     G->>G: проверить RS256 и denylist
     G-->>B: 200
 ```
 
-Access-токен подписан приватным ключом и живёт 15 минут. В claims лежат `sub`, `sid`, `jti`, роли и permissions. Gateway проверяет подпись публичным ключом, затем смотрит в Redis denylist по `jti` и общую метку отзыва пользователя. База и users-service на каждый запрос не нужны.
+Access-токен подписан приватным ключом auth-service и живёт 15 минут. В claims лежат `sub`, `sid`, `jti`, роли и permissions. Gateway проверяет подпись публичным ключом, затем смотрит в Redis denylist по `jti` и общую метку отзыва пользователя. База и auth-service на каждый запрос не нужны.
 
-Refresh-токен живёт 7 дней. При обновлении users-service атомарно забирает `jti` из Redis и выдаёт новую пару с тем же `sid`. Повторное использование старого refresh трактуется как компрометация: все сессии пользователя отзываются.
+Refresh-токен живёт 7 дней. Маршрут `POST /auth/refresh` идёт в auth-service: он атомарно забирает `jti` из Redis, запрашивает актуальный identity у users-service по `users.identity.findById`, пересобирает permissions из своей БД и выдаёт новую пару с тем же `sid`. Повторное использование старого refresh трактуется как компрометация: все сессии пользователя отзываются.
 
-Логин, регистрация и refresh — публичные HTTP-маршруты. Остальные проходят через глобальный `JwtAuthGuard`. Доступ к операциям проверяет `PermissionsGuard` по декоратору `@RequirePermissions`. Роли — только наборы permissions, код не сравнивает `role === 'admin'`.
+Регистрация и логин идут в users-service: он владеет email, username и password_hash. Пароли хешируются argon2id. После проверки пароля users-service вызывает `auth.issueSession`; на регистрации auth-service выдаёт роль `user`. Если выпуск сессии не удался, users-service удаляет identity и роль best-effort.
 
-При смене пароля users-service отзывает все refresh-сессии и ставит метку `revoked-after` для пользователя. Gateway отклоняет access-токены, выпущенные раньше этой метки.
+`POST /auth/logout` и `POST /auth/refresh` — публичные маршруты gateway, `POST /auth/change-password` требует access-токен и идёт в users-service. Остальные маршруты проходят через глобальный `JwtAuthGuard`. Доступ к операциям проверяет `PermissionsGuard` по декоратору `@RequirePermissions`. Роли — только наборы permissions, код не сравнивает `role === 'admin'`.
+
+При смене пароля users-service обновляет hash и вызывает `auth.revokeUserSessions`. auth-service удаляет refresh-сессии и ставит метку `revoked-after`. Gateway отклоняет access-токены, выпущенные раньше этой метки. Внутренние сервисы могут проверить права через `auth.checkPermission`.
 
 ### 4.4 Асинхронные события
 
@@ -185,6 +206,8 @@ Refresh-токен живёт 7 дней. При обновлении users-serv
 - `posts` хранит `user_id` как UUID без FK. Ссылочная целостность — ответственность приложения.
 - Денормализованные счётчики пересчитываются из источника истины.
 - Общие данные передаются через RPC или события, а не через общую таблицу.
+- `users` хранит identity и `password_hash`. `auth` хранит RBAC и `user_roles.user_id` как UUID без FK на users.
+- Пароли и токены не пересекают границу сервисов: auth-service не видит `password_hash`, users-service не видит приватный ключ.
 - Refresh-сессии и denylist access-токенов живут в Redis, а не в PostgreSQL. Они короткоживущие, ключи привязаны к id токена и истекают сами.
 
 ## 6. Развёртывание

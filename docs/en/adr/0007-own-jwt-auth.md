@@ -4,6 +4,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-01
+- **Update:** token, session, and RBAC ownership moved to auth-service, see [ADR 0009](0009-extract-auth-service.md).
 - **Context:** [Architecture](../architecture.md), [ADR 0005](0005-api-gateway-single-entry.md)
 
 ## Context and problem

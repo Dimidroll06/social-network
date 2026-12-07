@@ -9,7 +9,8 @@ social-network/
 ├── apps/
 │   ├── web/                  React + Vite, статика через nginx
 │   ├── api-gateway/          HTTP-точка входа, RPC-клиент к сервисам
-│   ├── users-service/        пользователи, auth, профили (RPC)
+│   ├── auth-service/         токены, refresh-сессии, RBAC (RPC)
+│   ├── users-service/        identity, пароли, профили (RPC)
 │   └── posts-service/        посты и лайки (RPC)
 ├── packages/
 │   ├── auth/                 RS256 JWT, общие ключи Redis
@@ -48,13 +49,22 @@ social-network/
 - Health: `GET /health/services`, `GET /health/ready`.
 - Порт: `3001`. Очередь: `api-gateway`.
 
+### auth-service
+
+- Стек: NestJS, Prisma, PostgreSQL `auth`, Redis.
+- Отвечает за выпуск и проверку токенов, refresh-сессии, denylist и RBAC.
+- Очередь: `auth-service`. RPC-паттерны: `auth.issueSession`, `auth.refresh`, `auth.logout`, `auth.revokeUserSessions`, `auth.assignRole`, `auth.removeUser`, `auth.checkPermission`, `auth.ping`, `auth.readiness`.
+- HTTP health: `GET /health/live`, `GET /health/ready`. Порт: `3004`.
+- Своя БД с ролями и permissions. Единственный владелец приватного ключа подписи. Паролей и email не хранит.
+- При refresh запрашивает identity у users-service через `users.identity.findById`.
+
 ### users-service
 
-- Стек: NestJS, Prisma, PostgreSQL `users`, Redis.
-- Отвечает за пользователей, аутентификацию, RBAC и профили.
-- Очередь: `users-service`. RPC-паттерны: `users.ping`, `users.readiness`, `users.auth.*`.
+- Стек: NestJS, Prisma, PostgreSQL `users`.
+- Отвечает за identity, пароли и профили. Регистрация, логин и смена пароля выполняются здесь.
+- Очередь: `users-service`. RPC-паттерны: `users.register`, `users.login`, `users.changePassword`, `users.identity.findById`, `users.ping`, `users.readiness`.
 - HTTP health: `GET /health/live`, `GET /health/ready`. Порт: `3002`.
-- Своя БД, чужие таблицы не читает. Единственный владелец приватного ключа подписи.
+- Своя БД, чужие таблицы не читает. Приватного ключа и Redis у сервиса нет; сессию выпускает auth-service.
 
 ### posts-service
 
@@ -68,9 +78,10 @@ social-network/
 
 `@social-network/contracts` — единственный источник истины по межсервисному общению.
 
-- `common.ts`: `QUEUES`, типы ping/readiness, `RpcMessage`.
+- `common.ts`: `QUEUES`, `SERVICE_NAMES`, типы ping/readiness, `RpcMessage`.
 - `auth.ts`: роли, permissions, claims, `AuthPrincipal`/`AuthContext`, коды ошибок, `RpcResult`.
-- `users.ts`: `USERS_SERVICE`, `UsersPatterns`, `UsersMessages`.
+- `auth-rpc.ts`: `AUTH_SERVICE`, `AuthPatterns`, `AuthMessages`, `authContract`.
+- `users.ts`: `USERS_SERVICE`, `UsersPatterns`, `UsersMessages`, `usersContract`.
 - `posts.ts`: `POSTS_SERVICE`, `PostsPatterns`, `PostsMessages`.
 
 `@social-network/auth` — каркас-независимые подпись и проверка JWT на RS256, `AuthTokenError` и ключи Redis. Пакет не знает про Nest и Prisma.
@@ -104,7 +115,7 @@ kubectl apply -k infra/kustomize/overlays/dev
 
 - Браузер общается только с web и api-gateway.
 - api-gateway — единственный, кто знает про HTTP и RPC одновременно.
-- users-service и posts-service не имеют HTTP-порта. Только RabbitMQ.
+- auth-service, users-service и posts-service не публикуют HTTP наружу. Основной интерфейс — RabbitMQ; HTTP-порт нужен только для health-проб.
 - Каждый сервис владеет своей БД. Кросс-сервисных JOIN и внешних ключей нет.
 - Общие типы живут в `packages/contracts`, общие бизнес-модели — нет.
 
@@ -129,7 +140,7 @@ make migrate          # prisma migrate deploy в контейнерах
 make dev              # инфраструктура в Docker + pnpm dev
 ```
 
-`make dev` использует `deploy/compose/dev.yaml`: публикует Postgres на 5433/5434 и RabbitMQ на 5672, пишет `apps/*/.env` с отдельными `DATABASE_URL`. Обычный `docker compose up` этот файл не подключает.
+`make dev` использует `deploy/compose/dev.yaml`: публикует Postgres на 5433/5434/5435 и RabbitMQ на 5672, пишет `apps/*/.env` с отдельными `DATABASE_URL`. Обычный `docker compose up` этот файл не подключает.
 
 Те же команды без Makefile:
 
