@@ -7,7 +7,7 @@ INFRA_SERVICES := auth-db users-db posts-db rabbitmq redis
 SECRETS_DIR := .secrets
 TURBO_CACHE := .turbo/cache
 
-.PHONY: help install env auth-keys dev-env up down ps logs shell dev migrate health build lint lint-fix format check cache-clean types test db-generate
+.PHONY: help install env auth-keys dev-env up down ps logs shell dev migrate health build lint lint-fix format check cache-clean types test db-generate ci
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -113,6 +113,8 @@ format: ## Format with Prettier
 
 check: ## Lint, type-check and format check
 	pnpm check
+
+ci: check build ## Lint, type-check, format check and build
 
 cache-clean: ## Remove the local Turbo cache
 	rm -rf $(TURBO_CACHE)

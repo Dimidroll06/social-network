@@ -64,17 +64,5 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Format
-        run: pnpm format:check
-
-      - name: Lint (oxlint)
-        run: pnpm exec turbo run lint --filter='./apps/*' --filter='!web' --filter='./packages/*'
-
-      - name: Lint (ESLint)
-        run: pnpm exec turbo run lint --filter=web
-
-      - name: Types
-        run: pnpm check-types
-
-      - name: Build
-        run: pnpm build
+      - name: Lint, format, types, build
+        run: make ci

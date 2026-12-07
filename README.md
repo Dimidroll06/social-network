@@ -69,6 +69,7 @@ make down
 make install      # pnpm install
 make dev          # инфраструктура в Docker + pnpm dev
 make check        # lint + check-types + format:check
+make ci           # make check + make build, как в CI
 make test         # unit-тесты и проверки контрактов
 make test FORCE=--force  # то же с очисткой Turbo-кеша
 ```
