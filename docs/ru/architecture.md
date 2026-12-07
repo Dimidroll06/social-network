@@ -88,7 +88,7 @@ flowchart TB
     browser["Браузер"] --> web
     web -->|"/api"| gateway
     gateway -->|"auth.refresh<br/>auth.logout<br/>auth.ping"| mq
-    gateway -->|"users.register<br/>users.login<br/>users.ping"| mq
+    gateway -->|"users.register<br/>users.login<br/>users.profile.*<br/>users.follow<br/>users.search"| mq
     gateway -->|"posts.ping<br/>posts.readiness"| mq
     mq --> auth
     mq --> users
@@ -194,6 +194,10 @@ Refresh-токен живёт 7 дней. Маршрут `POST /auth/refresh` и
 
 При смене пароля users-service обновляет hash и вызывает `auth.revokeUserSessions`. auth-service удаляет refresh-сессии и ставит метку `revoked-after`. Gateway отклоняет access-токены, выпущенные раньше этой метки. Внутренние сервисы могут проверить права через `auth.checkPermission`.
 
+Профиль и подписки обслуживает users-service. `GET /users/:username` отдаёт публичный профиль без email, `GET /users/me` — свой профиль с email. `PATCH /users/me` меняет `display_name`, `bio` и `birthday`. Поиск идёт по `users.search`, списки подписчиков и подписок — по `users.followers.list` и `users.following.list`. Follow и unfollow — идемпотентные операции, которые в одной транзакции меняют `follows` и оба счётчика.
+
+`PATCH /users/me/identity` меняет email и username после проверки текущего пароля. Gateway получает новую пару токенов: users-service отзывает старые сессии через `auth.revokeUserSessions` и выпускает новую через `auth.issueSession`. Старые access-токены перестают работать по метке отзыва, новые содержат актуальные email и username.
+
 ### 4.4 Асинхронные события
 
 Лайки и счётчики в M1 планируется перевести на outbox: сервис пишет событие в свою БД в одной транзакции с изменением и публикует его отдельным воркером. Это убирает двойную запись «БД + очередь» и даёт повторную доставку.
@@ -252,7 +256,7 @@ Refresh-токен живёт 7 дней. Маршрут `POST /auth/refresh` и
 - Наружу смотрит только web; `backend` — internal network.
 - Секреты приходят из env и не хранятся в Git.
 - Планируется собственный JWT: короткий access, refresh с ротацией.
-- Сейчас: собственный JWT на RS256. Приватный ключ есть только у users-service, остальные сервисы проверяют токен публичным ключом.
+- Сейчас: собственный JWT на RS256. Приватный ключ есть только у auth-service, остальные сервисы проверяют токен публичным ключом.
 - Пароли — argon2id. Параметры хеширования подобраны под интерактивный логин.
 - Permissions и роли — в claims. Роли собраны из permissions в БД, код проверяет permissions.
 - Gateway отвечает за CORS, rate limiting и единый формат ошибок.

@@ -25,6 +25,7 @@ ADRs record significant architectural decisions and their consequences. The form
 | [0007](0007-own-jwt-auth.md)             | Own JWT with rotating refresh tokens           | accepted |
 | [0008](0008-testing-strategy.md)         | Unit, contracts, and deferred e2e              | accepted |
 | [0009](0009-extract-auth-service.md)     | Extract auth-service from users-service        | accepted |
+| [0010](0010-profiles-and-follows.md)     | Profiles, follows, and identity changes        | accepted |
 
 ## Template
 

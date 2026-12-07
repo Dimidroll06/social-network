@@ -88,7 +88,7 @@ flowchart TB
     browser["Browser"] --> web
     web -->|"/api"| gateway
     gateway -->|"auth.refresh<br/>auth.logout<br/>auth.ping"| mq
-    gateway -->|"users.register<br/>users.login<br/>users.ping"| mq
+    gateway -->|"users.register<br/>users.login<br/>users.profile.*<br/>users.follow<br/>users.search"| mq
     gateway -->|"posts.ping<br/>posts.readiness"| mq
     mq --> auth
     mq --> users
@@ -194,6 +194,10 @@ Sign-up and login go to users-service, which owns email, username, and password_
 
 On password change users-service updates the hash and calls `auth.revokeUserSessions`. auth-service deletes refresh sessions and sets the `revoked-after` marker. The gateway rejects access tokens issued before that marker. Internal services can check permissions through `auth.checkPermission`.
 
+Profiles and follows live in users-service. `GET /users/:username` returns a public profile without email, while `GET /users/me` returns the own profile with email. `PATCH /users/me` changes `display_name`, `bio`, and `birthday`. Search uses `users.search`; follower and following lists use `users.followers.list` and `users.following.list`. Follow and unfollow are idempotent operations that update `follows` and both counters in one transaction.
+
+`PATCH /users/me/identity` changes email and username after verifying the current password. The gateway receives a new token pair: users-service revokes old sessions through `auth.revokeUserSessions` and issues a new one through `auth.issueSession`. Old access tokens stop working after the revocation marker, and new tokens carry the current email and username.
+
 ### 4.4 Asynchronous events
 
 In M1 likes and counters are planned to move to an outbox: the service writes an event to its database in the same transaction as the change and a separate worker publishes it. This removes the dual write to the database and the queue and enables redelivery.
@@ -250,7 +254,7 @@ Planned:
 - Only web is exposed; `backend` is an internal network.
 - Secrets come from env and are not stored in Git.
 - Own JWT is implemented: short-lived access, rotating refresh.
-- JWT uses RS256. Only users-service holds the private key; other services verify with the public key.
+- JWT uses RS256. Only auth-service holds the private key; other services verify with the public key.
 - Passwords use argon2id with parameters picked for interactive login.
 - Permissions and roles travel in claims. Roles are assembled from database permissions, and the code checks permissions.
 - The gateway owns CORS, rate limiting, and a unified error format.

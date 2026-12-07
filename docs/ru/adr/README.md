@@ -25,6 +25,7 @@ ADR фиксируют значимые архитектурные решени�
 | [0007](0007-own-jwt-auth.md)             | Собственный JWT с ротацией refresh-токенов       | accepted |
 | [0008](0008-testing-strategy.md)         | Unit, контракты и отложенный e2e                 | accepted |
 | [0009](0009-extract-auth-service.md)     | Вынос auth-service из users-service              | accepted |
+| [0010](0010-profiles-and-follows.md)     | Профили, подписки и смена identity               | accepted |
 
 ## Шаблон
 
