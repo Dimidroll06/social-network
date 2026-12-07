@@ -14,12 +14,18 @@ const userId = '019a8f5c-0000-7000-8000-000000000001';
 const now = new Date('2026-12-07T00:00:00.000Z');
 
 const user: UserRecord = {
+  bio: null,
+  birthday: null,
   createdAt: now,
+  displayName: null,
   email: 'alice@example.com',
+  followersCount: 0,
+  followingCount: 0,
   id: userId,
   passwordHash: 'password-hash',
   updatedAt: now,
   username: 'alice',
+  usernameLower: 'alice',
 };
 
 const authSession: AuthSession = {
@@ -50,7 +56,7 @@ function createHarness(): {
     deleteById: jest.fn(),
     findByEmail: jest.fn(),
     findById: jest.fn(),
-    findByUsername: jest.fn(),
+    findByUsernameLower: jest.fn(),
     updatePasswordHash: jest.fn(),
   } as unknown as jest.Mocked<UsersRepository>;
   const hasher = {
@@ -78,7 +84,7 @@ describe('UsersAuthService', () => {
 
       const { auth, hasher, service, users } = createHarness();
       users.findByEmail.mockResolvedValue(null);
-      users.findByUsername.mockResolvedValue(null);
+      users.findByUsernameLower.mockResolvedValue(null);
       hasher.hash.mockResolvedValue('new-password-hash');
       users.create.mockResolvedValue(user);
       auth.issueSession.mockResolvedValue({ data: authSession, ok: true });
@@ -94,6 +100,7 @@ describe('UsersAuthService', () => {
         email: 'alice@example.com',
         passwordHash: 'new-password-hash',
         username: 'alice',
+        usernameLower: 'alice',
       });
       expect(auth.issueSession).toHaveBeenCalledWith({
         assignDefaultRole: true,
@@ -132,7 +139,7 @@ describe('UsersAuthService', () => {
 
       const { auth, hasher, service, users } = createHarness();
       users.findByEmail.mockResolvedValue(null);
-      users.findByUsername.mockResolvedValue(null);
+      users.findByUsernameLower.mockResolvedValue(null);
       hasher.hash.mockResolvedValue('new-password-hash');
       users.create.mockResolvedValue(user);
       auth.issueSession.mockResolvedValue({
