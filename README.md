@@ -69,7 +69,8 @@ make down
 make install      # pnpm install
 make dev          # инфраструктура в Docker + pnpm dev
 make check        # lint + check-types + format:check
-make test         # unit-тесты и проверки контрактов, Turbo-кеш очищается
+make test         # unit-тесты и проверки контрактов
+make test FORCE=--force  # то же с очисткой Turbo-кеша
 ```
 
 `make dev` поднимает PostgreSQL, RabbitMQ и Redis через `deploy/compose/dev.yaml`, публикует порты 5433, 5434, 5435, 5672 и 6379 и пишет отдельные `.env` в `apps/auth-service`, `apps/users-service`, `apps/api-gateway`, `apps/posts-service` и `apps/web`. Затем запускается `pnpm dev` в watch-режиме.

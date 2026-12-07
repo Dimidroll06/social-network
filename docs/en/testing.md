@@ -30,16 +30,17 @@ pnpm --filter users-service test
 pnpm --filter api-gateway test
 pnpm --filter @social-network/auth test
 pnpm --filter @social-network/contracts test
-make test                  # the same through the Makefile, clears the Turbo cache
+make test                  # the same through the Makefile
+make test FORCE=--force    # without the Turbo cache
 ```
 
-`pnpm test` replays results from the Turbo cache when the inputs have not changed. Use `make test` for an honest run: it removes `.turbo/cache` first. To clear the cache on its own, run `make cache-clean`.
+`pnpm test` replays results from the Turbo cache when the inputs have not changed. `make test` uses the cache too by default. For an honest run add `FORCE=--force`: the Makefile removes `.turbo/cache` before starting. To clear the cache on its own, run `make cache-clean`.
 
 Turborepo builds the contract dependencies and generates the Prisma client before running tests. Running `pnpm build` or `pnpm db:generate` separately is not needed.
 
 ## CI
 
-The `.github/workflows/tests.yml` workflow runs `pnpm test` on every pull request and push to `main`. The `all-tests` job aggregates the result and serves as the required check.
+The `.github/workflows/tests.yml` workflow runs `make test FORCE=--force` on every pull request and push to `main`. The flag is mandatory: CI must not replay cached results. The `all-tests` job aggregates the result and serves as the required check.
 
 In GitHub: Settings → Branches → the rule for `main` → Require status checks to pass → select `Tests / All tests`. The check appears in the list after the first workflow run.
 

@@ -130,7 +130,8 @@ make logs             # logs, SERVICE=web for a single service
 make shell SERVICE=api-gateway
 make health           # /api/health/ready
 make check            # lint + check-types + format:check
-make test             # unit tests and contract checks, clears the Turbo cache
+make test             # unit tests and contract checks
+make test FORCE=--force  # the same without the Turbo cache
 make migrate          # prisma migrate deploy in containers
 ```
 

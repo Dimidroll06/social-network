@@ -30,16 +30,17 @@ pnpm --filter users-service test
 pnpm --filter api-gateway test
 pnpm --filter @social-network/auth test
 pnpm --filter @social-network/contracts test
-make test                  # то же через Makefile, Turbo-кеш очищается
+make test                  # то же через Makefile
+make test FORCE=--force    # без кеша Turbo
 ```
 
-`pnpm test` отдаёт результаты из кеша Turbo, если входные файлы не менялись. Для честного прогона используй `make test`: он удаляет `.turbo/cache` перед запуском. Очистить кеш отдельно можно через `make cache-clean`.
+`pnpm test` отдаёт результаты из кеша Turbo, если входные файлы не менялись. `make test` по умолчанию тоже использует кеш. Для честного прогона добавь `FORCE=--force`: Makefile удалит `.turbo/cache` перед запуском. Очистить кеш отдельно можно через `make cache-clean`.
 
 Turborepo собирает зависимости контрактов и генерирует Prisma-клиент перед тестами. Отдельно запускать `pnpm build` или `pnpm db:generate` не нужно.
 
 ## CI
 
-Workflow `.github/workflows/tests.yml` запускает `pnpm test` на каждый pull request и push в `main`. Джоба `all-tests` объединяет результат и служит обязательным чеком.
+Workflow `.github/workflows/tests.yml` запускает `make test FORCE=--force` на каждый pull request и push в `main`. Флаг обязателен: CI не должен отдавать результаты из кеша. Джоба `all-tests` объединяет результат и служит обязательным чеком.
 
 В GitHub: Settings → Branches → правило для `main` → Require status checks to pass → выбрать `Tests / All tests`. Чек появляется в списке после первого прогона workflow.
 

@@ -120,7 +120,11 @@ cache-clean: ## Remove the local Turbo cache
 types: ## Type-check all packages
 	pnpm check-types
 
-test: cache-clean ## Run unit and contract tests without a stale Turbo cache
+test: ## Run unit and contract tests; FORCE=--force drops the Turbo cache
+	@if [ "$(FORCE)" = "--force" ]; then \
+		echo "clearing $(TURBO_CACHE)"; \
+		rm -rf $(TURBO_CACHE); \
+	fi
 	pnpm test
 
 db-generate: ## Generate Prisma clients
