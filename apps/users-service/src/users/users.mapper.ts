@@ -1,5 +1,5 @@
 import type { PublicUser, UserIdentity } from '@social-network/contracts';
-import type { UserRecord } from '../users/users.repository';
+import type { UserRecord } from './users.repository';
 
 export function toUserIdentity(user: UserRecord): UserIdentity {
   return {
