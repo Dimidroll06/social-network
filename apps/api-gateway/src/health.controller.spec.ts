@@ -2,6 +2,8 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import type { ClientProxy } from '@nestjs/microservices';
 import { Test, type TestingModule } from '@nestjs/testing';
 import {
+  AUTH_SERVICE,
+  AuthPatterns,
   POSTS_SERVICE,
   PostsPatterns,
   QUEUES,
@@ -19,6 +21,12 @@ const HTTP_STATUS_SERVICE_UNAVAILABLE = 503;
 
 const timestamp = new Date().toISOString();
 
+const authPing: ServicePingResponse = {
+  service: QUEUES.auth,
+  status: 'ok',
+  timestamp,
+};
+
 const usersPing: ServicePingResponse = {
   service: QUEUES.users,
   status: 'ok',
@@ -27,6 +35,13 @@ const usersPing: ServicePingResponse = {
 
 const postsPing: ServicePingResponse = {
   service: QUEUES.posts,
+  status: 'ok',
+  timestamp,
+};
+
+const authReadiness: ServiceReadinessResponse = {
+  database: 'ok',
+  service: QUEUES.auth,
   status: 'ok',
   timestamp,
 };
@@ -57,10 +72,15 @@ function createFailingClient(message: string): ClientProxy {
   } as unknown as ClientProxy;
 }
 
-function createModule(users: ClientProxy, posts: ClientProxy): Promise<TestingModule> {
+function createModule(
+  auth: ClientProxy,
+  users: ClientProxy,
+  posts: ClientProxy,
+): Promise<TestingModule> {
   return Test.createTestingModule({
     controllers: [HealthController],
     providers: [
+      { provide: AUTH_SERVICE, useValue: auth },
       { provide: USERS_SERVICE, useValue: users },
       { provide: POSTS_SERVICE, useValue: posts },
     ],
@@ -84,10 +104,15 @@ function assertServiceUnavailable(error: unknown): asserts error is ServiceUnava
 
 describe('HealthController', () => {
   let controller: HealthController;
+  let auth: ClientProxy;
   let users: ClientProxy;
   let posts: ClientProxy;
 
   beforeEach(async () => {
+    auth = createClient({
+      [AuthPatterns.Ping]: authPing,
+      [AuthPatterns.Readiness]: authReadiness,
+    });
     users = createClient({
       [UsersPatterns.Ping]: usersPing,
       [UsersPatterns.Readiness]: usersReadiness,
@@ -97,17 +122,18 @@ describe('HealthController', () => {
       [PostsPatterns.Readiness]: postsReadiness,
     });
 
-    const module = await createModule(users, posts);
+    const module = await createModule(auth, users, posts);
     controller = module.get(HealthController);
   });
 
   describe('services', () => {
-    it('returns both services', async () => {
+    it('returns every service', async () => {
       expect.hasAssertions();
 
       const result = await controller.services();
 
-      expect(result).toStrictEqual({ posts: postsPing, users: usersPing });
+      expect(result).toStrictEqual({ auth: authPing, posts: postsPing, users: usersPing });
+      expect(servicePingResponseSchema.parse(result.auth)).toStrictEqual(authPing);
       expect(servicePingResponseSchema.parse(result.users)).toStrictEqual(usersPing);
       expect(servicePingResponseSchema.parse(result.posts)).toStrictEqual(postsPing);
     });
@@ -118,11 +144,11 @@ describe('HealthController', () => {
       expect.hasAssertions();
 
       const result = await controller.ready();
-      const [usersCheck] = result.checks;
+      const [authCheck] = result.checks;
 
       expect(result.status).toBe('ok');
-      expect(result.checks).toStrictEqual([usersReadiness, postsReadiness]);
-      expect(serviceReadinessResponseSchema.parse(usersCheck)).toStrictEqual(usersReadiness);
+      expect(result.checks).toStrictEqual([authReadiness, usersReadiness, postsReadiness]);
+      expect(serviceReadinessResponseSchema.parse(authCheck)).toStrictEqual(authReadiness);
     });
 
     it('returns 503 when a service reports an error', async () => {
@@ -137,7 +163,7 @@ describe('HealthController', () => {
         },
       });
 
-      const module = await createModule(users, posts);
+      const module = await createModule(auth, users, posts);
       controller = module.get(HealthController);
 
       const error = await captureError(controller.ready());
@@ -146,6 +172,7 @@ describe('HealthController', () => {
       expect(error.getStatus()).toBe(HTTP_STATUS_SERVICE_UNAVAILABLE);
       expect(error.getResponse()).toMatchObject({
         checks: [
+          authReadiness,
           usersReadiness,
           {
             database: 'error',
@@ -160,9 +187,9 @@ describe('HealthController', () => {
     it('returns 503 when an RPC call fails', async () => {
       expect.hasAssertions();
 
-      users = createFailingClient('rabbitmq is unavailable');
+      auth = createFailingClient('rabbitmq is unavailable');
 
-      const module = await createModule(users, posts);
+      const module = await createModule(auth, users, posts);
       controller = module.get(HealthController);
 
       const error = await captureError(controller.ready());
@@ -173,9 +200,10 @@ describe('HealthController', () => {
         checks: [
           {
             database: 'error',
-            service: QUEUES.users,
+            service: QUEUES.auth,
             status: 'error',
           },
+          usersReadiness,
           postsReadiness,
         ],
         status: 'error',

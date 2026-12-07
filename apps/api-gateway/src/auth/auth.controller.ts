@@ -21,25 +21,27 @@ import { CurrentUser } from './current-user.decorator';
 import { Public } from './public.decorator';
 import { RequirePermissions } from './permissions.decorator';
 import { TokenVerifierService } from './token-verifier.service';
+import { UsersRpcService } from './users-rpc.service';
 
 @Controller('auth')
 export class AuthController {
   constructor(
     private readonly auth: AuthRpcService,
+    private readonly users: UsersRpcService,
     private readonly tokens: TokenVerifierService,
   ) {}
 
   @Public()
   @Post('register')
   register(@Body({ schema: registerRequestSchema }) body: RegisterRequest): Promise<AuthSession> {
-    return this.auth.register(body);
+    return this.users.register(body);
   }
 
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   login(@Body({ schema: loginRequestSchema }) body: LoginRequest): Promise<AuthSession> {
-    return this.auth.login(body);
+    return this.users.login(body);
   }
 
   @Public()
@@ -68,7 +70,7 @@ export class AuthController {
     @CurrentUser() user: AccessTokenClaims,
     @Body({ schema: changePasswordBodySchema }) body: ChangePasswordBody,
   ): Promise<void> {
-    await this.auth.changePassword({
+    await this.users.changePassword({
       auth: { principal: toAuthPrincipal(user) },
       currentPassword: body.currentPassword,
       newPassword: body.newPassword,

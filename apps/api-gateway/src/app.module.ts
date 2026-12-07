@@ -3,7 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ClientsModule, Transport } from '@nestjs/microservices';
-import { POSTS_SERVICE, QUEUES, USERS_SERVICE } from '@social-network/contracts';
+import { AUTH_SERVICE, POSTS_SERVICE, QUEUES, USERS_SERVICE } from '@social-network/contracts';
 import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -37,6 +37,18 @@ import { RedisModule } from './redis/redis.module';
       }),
     }),
     ClientsModule.registerAsync([
+      {
+        inject: [ConfigService],
+        name: AUTH_SERVICE,
+        useFactory: (config: ConfigService<Env, true>) => ({
+          options: {
+            queue: QUEUES.auth,
+            queueOptions: { durable: true },
+            urls: [config.get('RABBITMQ_URL', { infer: true })],
+          },
+          transport: Transport.RMQ,
+        }),
+      },
       {
         inject: [ConfigService],
         name: USERS_SERVICE,

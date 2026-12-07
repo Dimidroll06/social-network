@@ -1,6 +1,8 @@
 import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/common';
 import type { ClientProxy } from '@nestjs/microservices';
 import {
+  AUTH_SERVICE,
+  AuthPatterns,
   POSTS_SERVICE,
   PostsPatterns,
   type ServiceName,
@@ -15,6 +17,7 @@ import { Public } from './auth/public.decorator';
 const READINESS_TIMEOUT_MS = 3000;
 
 interface HealthServicesResponse {
+  auth: ServicePingResponse;
   posts: ServicePingResponse;
   users: ServicePingResponse;
 }
@@ -27,6 +30,7 @@ interface HealthReadyResponse {
 @Controller('health')
 export class HealthController {
   constructor(
+    @Inject(AUTH_SERVICE) private readonly auth: ClientProxy,
     @Inject(USERS_SERVICE) private readonly users: ClientProxy,
     @Inject(POSTS_SERVICE) private readonly posts: ClientProxy,
   ) {}
@@ -34,18 +38,20 @@ export class HealthController {
   @Public()
   @Get('services')
   async services(): Promise<HealthServicesResponse> {
-    const [users, posts] = await Promise.all([
+    const [auth, users, posts] = await Promise.all([
+      firstValueFrom(this.auth.send<ServicePingResponse>(AuthPatterns.Ping, {})),
       firstValueFrom(this.users.send<ServicePingResponse>(UsersPatterns.Ping, {})),
       firstValueFrom(this.posts.send<ServicePingResponse>(PostsPatterns.Ping, {})),
     ]);
 
-    return { posts, users };
+    return { auth, posts, users };
   }
 
   @Public()
   @Get('ready')
   async ready(): Promise<HealthReadyResponse> {
     const checks = await Promise.all([
+      this.check('auth-service', this.auth, AuthPatterns.Readiness),
       this.check('users-service', this.users, UsersPatterns.Readiness),
       this.check('posts-service', this.posts, PostsPatterns.Readiness),
     ]);
