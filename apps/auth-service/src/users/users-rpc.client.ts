@@ -5,14 +5,13 @@ import type { ClientProxy } from '@nestjs/microservices';
 import {
   type PublicUser,
   type RpcResult,
+  USER_ERROR_CODES,
   USERS_SERVICE,
   UsersPatterns,
 } from '@social-network/contracts';
 import { firstValueFrom, timeout } from 'rxjs';
 
 const RPC_TIMEOUT_MS = 5000;
-const NOT_FOUND_CODE = 'not_found';
-
 @Injectable()
 export class UsersRpcClient {
   constructor(@Inject(USERS_SERVICE) private readonly users: ClientProxy) {}
@@ -34,7 +33,7 @@ export class UsersRpcClient {
     }
 
     if (!result.ok) {
-      if (result.error.code === NOT_FOUND_CODE) {
+      if (result.error.code === USER_ERROR_CODES.NotFound) {
         return null;
       }
 
