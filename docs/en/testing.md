@@ -16,8 +16,8 @@ Auth is tested on three levels:
 
 - `packages/auth` — RS256 signing and verification, a foreign key, an expired token, a wrong `type`, issuer and audience, and mapping claims to `AuthPrincipal`.
 - `auth-service` — session issuance with role assignment, refresh rotation with an identity lookup in users-service, refresh reuse, logout, session revocation, permission checks, env schemas.
-- `users-service` — registration and login, argon2id, compensation when auth-service fails, password change, identity RPC, env schemas.
-- `api-gateway` — `JwtAuthGuard`, `PermissionsGuard` in `all` and `any` modes, the Redis denylist, register/login routed to users-service and refresh/logout to auth-service, and the unified error format.
+- `users-service` — registration and login, argon2id, compensation when auth-service fails, password change, identity RPC, profile reads and updates, follows and counters, cursor pagination, search, email/username changes with session reissue, env schemas.
+- `api-gateway` — `JwtAuthGuard`, `PermissionsGuard` in `all` and `any` modes, the Redis denylist, auth and users operations routed to their services, the users controller, RPC error mapping, and the unified error format.
 
 These tests do not start Redis or RabbitMQ: dependencies are stubbed and keys are generated in memory.
 

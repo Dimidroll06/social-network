@@ -45,23 +45,45 @@ Refresh-сессии и denylist в PostgreSQL не хранятся. Они л�
 
 ## users
 
-База сервиса `users-service`. Identity, пароли и профиль.
+База сервиса `users-service`. Identity, пароли, профиль и подписки.
 
 ```mermaid
 erDiagram
+    USER ||--o{ FOLLOW : "follows"
+    USER ||--o{ FOLLOW : "is followed by"
+
     USER {
         uuidv7 id PK
         string email UK
         string username UK
+        string username_lower UK
         string password_hash
+        string display_name
+        string bio
+        date birthday
+        int followers_count
+        int following_count
         timestamp created_at
         timestamp updated_at
     }
+    FOLLOW {
+        uuidv7 follower_id PK, FK
+        uuidv7 following_id PK, FK
+        timestamp created_at
+    }
 ```
 
-`email` и `username` уникальны. `password_hash` — argon2id. Хеш не покидает сервис: auth-service получает только `id`, `email`, `username` и `created_at` через `users.identity.findById`.
+`email` уникален и хранится в нижнем регистре. `username` сохраняет регистр, введённый пользователем, а `username_lower` — уникальный ключ для поиска и подписок. Пара `username` + `username_lower` не даёт зарегистрировать `Alice` и `alice` как разных пользователей.
 
-RBAC-таблиц здесь больше нет: миграция `20261207000000_drop_rbac` удалила `roles`, `permissions`, `role_permissions`, `user_roles`. Схема: `apps/users-service/prisma/schema.prisma`.
+`display_name`, `bio` и `birthday` — необязательные поля профиля. Дате рождения разрешён возраст от 13 до 120 лет. Аватар появится в M2 вместе с S3.
+
+`follows` — подписки. Составной ключ `(follower_id, following_id)` запрещает дубль, `CHECK` запрещает подписку на себя. Удаление пользователя каскадно удаляет его подписки в обе стороны.
+
+`followers_count` и `following_count` — денормализованные счётчики. Follow и unfollow меняют подписку и оба счётчика одной транзакцией. Источник истины — `follows`; при расхождении счётчики пересчитываются из него.
+
+`password_hash` — argon2id. Хеш не покидает сервис: auth-service получает только `id`, `email`, `username` и `created_at` через `users.identity.findById`.
+
+RBAC-таблиц здесь нет: миграция `20261207000000_drop_rbac` удалила `roles`, `permissions`, `role_permissions`, `user_roles`. Миграция `20261208000000_profiles_follows` добавила профиль, `username_lower`, счётчики и `follows`. Схема: `apps/users-service/prisma/schema.prisma`.
 
 ## posts
 
@@ -113,7 +135,7 @@ erDiagram
 
 ## Планируемые изменения
 
-- `users`: `follows` (подписки), поля профиля и аватара.
+- `users`: приватность аккаунта (видимость полей профиля, даты рождения и подписок), аватар в M2.
 - `auth`: аудит изменений ролей, API управления ролями.
 - `posts`: медиа-вложения, мягкое удаление, индексы под ленту.
 - Служебные таблицы outbox и idempotency keys в базах сервисов.

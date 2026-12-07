@@ -5,14 +5,20 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
 import { AUTH_SERVICE, QUEUES } from '@social-network/contracts';
 import type { Env } from '../config/env';
 import { AuthRpcClient } from './auth-rpc.client';
+import { FollowsController } from './follows.controller';
+import { FollowsRepository } from './follows.repository';
+import { FollowsService } from './follows.service';
+import { IdentityChangeService } from './identity-change.service';
 import { IdentityController } from './identity.controller';
 import { PasswordHasher } from './password-hasher.service';
+import { ProfilesController } from './profiles.controller';
+import { ProfilesService } from './profiles.service';
 import { UsersAuthController } from './users-auth.controller';
 import { UsersAuthService } from './users-auth.service';
 import { UsersRepository } from './users.repository';
 
 @Module({
-  controllers: [IdentityController, UsersAuthController],
+  controllers: [FollowsController, IdentityController, ProfilesController, UsersAuthController],
   exports: [UsersRepository],
   imports: [
     ClientsModule.registerAsync([
@@ -31,6 +37,15 @@ import { UsersRepository } from './users.repository';
       },
     ]),
   ],
-  providers: [AuthRpcClient, PasswordHasher, UsersAuthService, UsersRepository],
+  providers: [
+    AuthRpcClient,
+    FollowsRepository,
+    FollowsService,
+    IdentityChangeService,
+    PasswordHasher,
+    ProfilesService,
+    UsersAuthService,
+    UsersRepository,
+  ],
 })
 export class UsersModule {}

@@ -49,7 +49,9 @@ DoD: свежий клон поднимается одной командой, �
 - [x] Вынести auth в отдельный `auth-service`: токены, сессии и RBAC. users-service остаётся владельцем identity и паролей. Решение и компромиссы — ADR 0009.
 - [ ] posts-service: проверять права через `auth.checkPermission` там, где нет HTTP-контекста и claims из gateway.
 - [ ] API управления ролями и permissions в auth-service, аудит изменений.
-- [ ] users: профиль GET/PATCH, аватар, follow/unfollow, счётчики подписчиков, поиск по username.
+- [x] users: профиль GET/PATCH, follow/unfollow, счётчики подписчиков, списки подписчиков и подписок, поиск по username, смена email и username.
+- [ ] users: приватность учётной записи — настройки видимости полей профиля и даты рождения, приватный аккаунт, скрытие подписок.
+- [ ] users: сверка денормализованных счётчиков с `follows`, `pg_trgm` для поиска, алиасы старых username.
 - [ ] posts: создание, редактирование, удаление, лента (свои и подписки), cursor-пагинация.
 - [ ] Like/unlike идемпотентно. Счётчики лайков обновляются через outbox и события, а не синхронно.
 - [ ] api-gateway: REST-эндпоинты, валидация DTO, OpenAPI/Swagger, rate limiting на Redis, CORS.

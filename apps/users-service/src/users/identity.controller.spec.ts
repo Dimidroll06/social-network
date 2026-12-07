@@ -1,5 +1,6 @@
 /* eslint-disable unicorn/no-null */
 import { usersContract, UsersPatterns } from '@social-network/contracts';
+import { IdentityChangeService } from './identity-change.service';
 import { IdentityController } from './identity.controller';
 import type { UsersRepository } from './users.repository';
 
@@ -13,7 +14,12 @@ const user = {
 };
 
 function createController(findById: jest.Mock): IdentityController {
-  return new IdentityController({ findById } as unknown as UsersRepository);
+  return new IdentityController(
+    { findById } as unknown as UsersRepository,
+    {
+      changeIdentity: jest.fn(),
+    } as unknown as IdentityChangeService,
+  );
 }
 
 describe('IdentityController', () => {
@@ -42,7 +48,7 @@ describe('IdentityController', () => {
     const response = await controller.findById({ id: user.id });
 
     expect(response).toStrictEqual({
-      error: { code: 'not_found', message: 'User is not found' },
+      error: { code: 'users.not_found', message: 'User is not found' },
       ok: false,
     });
   });

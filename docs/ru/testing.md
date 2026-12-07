@@ -16,8 +16,8 @@ Auth проверяется на трёх уровнях:
 
 - `packages/auth` — подпись и проверка RS256, чужой ключ, истёкший токен, неверный `type`, issuer и audience, преобразование claims в `AuthPrincipal`.
 - `auth-service` — выпуск сессии с выдачей роли, ротация refresh с запросом identity у users-service, повторное использование refresh, logout, отзыв сессий, проверка permission, схемы env.
-- `users-service` — регистрация и логин, argon2id, компенсация при ошибке auth-service, смена пароля, identity RPC, схемы env.
-- `api-gateway` — `JwtAuthGuard`, `PermissionsGuard` в режимах `all` и `any`, denylist в Redis, маршрутизация register/login в users-service и refresh/logout в auth-service, единый формат ошибок.
+- `users-service` — регистрация и логин, argon2id, компенсация при ошибке auth-service, смена пароля, identity RPC, профиль и его обновление, подписки и счётчики, cursor-пагинация списков, поиск, смена email/username с перевыпуском сессии, схемы env.
+- `api-gateway` — `JwtAuthGuard`, `PermissionsGuard` в режимах `all` и `any`, denylist в Redis, маршрутизация auth и users-операций по сервисам, users-контроллер, маппинг RPC-ошибок, единый формат ошибок.
 
 Redis и RabbitMQ в этих тестах не поднимаются: зависимости подменяются заглушками, ключи генерируются в памяти.
 

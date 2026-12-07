@@ -35,7 +35,9 @@
 
 Локальные ключи создаёт `make auth-keys`, он же кладёт base64-значения в `.env`. `make up` и `make dev` вызывают его сами. Ключи лежат в `.secrets/` и в Git не попадают.
 
-Маршруты: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `POST /api/auth/change-password`, `GET /api/auth/me`.
+Маршруты auth: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `POST /api/auth/change-password`, `GET /api/auth/me`.
+
+Профиль и подписки: `GET /api/users/me`, `PATCH /api/users/me`, `PATCH /api/users/me/identity`, `GET /api/users/search?q=`, `GET /api/users/:username`, `GET /api/users/:username/followers`, `GET /api/users/:username/following`, `POST /api/users/:username/follow`, `DELETE /api/users/:username/follow`. Чтение требует `profile:read`, изменение профиля и identity — `profile:write`.
 
 ## Быстрый старт
 

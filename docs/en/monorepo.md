@@ -61,8 +61,8 @@ social-network/
 ### users-service
 
 - Stack: NestJS, Prisma, PostgreSQL `users`.
-- Owns identity, passwords, and profiles. Sign-up, login, and password change run here.
-- Queue: `users-service`. RPC patterns: `users.register`, `users.login`, `users.changePassword`, `users.identity.findById`, `users.ping`, `users.readiness`.
+- Owns identity, passwords, profiles, and follows. Sign-up, login, password and identity changes run here.
+- Queue: `users-service`. RPC patterns: `users.register`, `users.login`, `users.changePassword`, `users.identity.findById`, `users.identity.change`, `users.profile.get`, `users.profile.me`, `users.profile.update`, `users.follow`, `users.unfollow`, `users.followers.list`, `users.following.list`, `users.search`, `users.ping`, `users.readiness`.
 - HTTP health: `GET /health/live`, `GET /health/ready`. Port: `3002`.
 - Owns its database and never reads other services' tables. It has no private key and no Redis; auth-service issues the session.
 

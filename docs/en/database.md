@@ -45,23 +45,45 @@ Refresh sessions and the denylist are not stored in PostgreSQL. They live in Red
 
 ## users
 
-The `users-service` database. Identity, passwords, and profile.
+The `users-service` database. Identity, passwords, profile, and follows.
 
 ```mermaid
 erDiagram
+    USER ||--o{ FOLLOW : "follows"
+    USER ||--o{ FOLLOW : "is followed by"
+
     USER {
         uuidv7 id PK
         string email UK
         string username UK
+        string username_lower UK
         string password_hash
+        string display_name
+        string bio
+        date birthday
+        int followers_count
+        int following_count
         timestamp created_at
         timestamp updated_at
     }
+    FOLLOW {
+        uuidv7 follower_id PK, FK
+        uuidv7 following_id PK, FK
+        timestamp created_at
+    }
 ```
 
-`email` and `username` are unique. `password_hash` is argon2id. The hash never leaves the service: auth-service receives only `id`, `email`, `username`, and `created_at` through `users.identity.findById`.
+`email` is unique and stored lowercased. `username` keeps the case the user entered, and `username_lower` is the unique key for search and follows. The pair prevents `Alice` and `alice` from existing as separate users.
 
-The RBAC tables are gone: migration `20261207000000_drop_rbac` removed `roles`, `permissions`, `role_permissions`, and `user_roles`. Schema: `apps/users-service/prisma/schema.prisma`.
+`display_name`, `bio`, and `birthday` are optional profile fields. A birthday must belong to a person aged 13–120. The avatar arrives in M2 together with S3.
+
+`follows` stores subscriptions. The composite `(follower_id, following_id)` key prevents duplicates, and a `CHECK` constraint forbids self-follows. Deleting a user cascades to their follows in both directions.
+
+`followers_count` and `following_count` are denormalized counters. Follow and unfollow change the relation and both counters in one transaction. The source of truth is `follows`; counters can be rebuilt from it.
+
+`password_hash` is argon2id. The hash never leaves the service: auth-service receives only `id`, `email`, `username`, and `created_at` through `users.identity.findById`.
+
+The RBAC tables are gone: migration `20261207000000_drop_rbac` removed `roles`, `permissions`, `role_permissions`, and `user_roles`. Migration `20261208000000_profiles_follows` added the profile, `username_lower`, counters, and `follows`. Schema: `apps/users-service/prisma/schema.prisma`.
 
 ## posts
 
@@ -113,7 +135,7 @@ Migration: `apps/posts-service/prisma/migrations`. Schema: `apps/posts-service/p
 
 ## Planned changes
 
-- `users`: follows, profile fields, and an avatar.
+- `users`: account privacy (profile fields, birthday, and follows visibility) and an avatar in M2.
 - `auth`: role-change audit and a role management API.
 - `posts`: media attachments, soft delete, and feed indexes.
 - Outbox and idempotency key tables in service databases.

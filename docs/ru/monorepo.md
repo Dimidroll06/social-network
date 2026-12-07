@@ -61,8 +61,8 @@ social-network/
 ### users-service
 
 - Стек: NestJS, Prisma, PostgreSQL `users`.
-- Отвечает за identity, пароли и профили. Регистрация, логин и смена пароля выполняются здесь.
-- Очередь: `users-service`. RPC-паттерны: `users.register`, `users.login`, `users.changePassword`, `users.identity.findById`, `users.ping`, `users.readiness`.
+- Отвечает за identity, пароли, профили и подписки. Регистрация, логин, смена пароля и identity выполняются здесь.
+- Очередь: `users-service`. RPC-паттерны: `users.register`, `users.login`, `users.changePassword`, `users.identity.findById`, `users.identity.change`, `users.profile.get`, `users.profile.me`, `users.profile.update`, `users.follow`, `users.unfollow`, `users.followers.list`, `users.following.list`, `users.search`, `users.ping`, `users.readiness`.
 - HTTP health: `GET /health/live`, `GET /health/ready`. Порт: `3002`.
 - Своя БД, чужие таблицы не читает. Приватного ключа и Redis у сервиса нет; сессию выпускает auth-service.
 

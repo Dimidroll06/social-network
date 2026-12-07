@@ -49,7 +49,7 @@ export class UsersAuthService {
       return failure(AUTH_ERROR_CODES.EmailTaken, 'Email is already registered');
     }
 
-    if ((await this.users.findByUsername(input.username)) !== null) {
+    if ((await this.users.findByUsernameLower(input.username.toLowerCase())) !== null) {
       return failure(AUTH_ERROR_CODES.UsernameTaken, 'Username is already taken');
     }
 
@@ -58,7 +58,12 @@ export class UsersAuthService {
     let user;
 
     try {
-      user = await this.users.create({ email, passwordHash, username: input.username });
+      user = await this.users.create({
+        email,
+        passwordHash,
+        username: input.username,
+        usernameLower: input.username.toLowerCase(),
+      });
     } catch (error) {
       if (isUniqueConstraintError(error)) {
         const target = (error.meta?.target ?? []).join(',');

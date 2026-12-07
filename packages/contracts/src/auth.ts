@@ -1,4 +1,4 @@
-/* eslint-disable eslint/no-magic-numbers */
+/* eslint-disable eslint/exports-last, eslint/no-magic-numbers */
 import { z } from 'zod';
 
 export const ROLE_CODES = {
@@ -80,10 +80,33 @@ export const authContextSchema = z.strictObject({
 
 export type AuthContext = z.infer<typeof authContextSchema>;
 
+export const usernameSchema = z.string().regex(/^[A-Za-z0-9_]{3,32}$/u);
+
+export const displayNameSchema = z.string().trim().max(50);
+
+export const bioSchema = z.string().trim().max(160);
+
+const MIN_AGE = 13;
+const MAX_AGE = 120;
+
+function birthdayBoundary(age: number): number {
+  const boundary = new Date();
+
+  boundary.setUTCFullYear(boundary.getUTCFullYear() - age);
+
+  return boundary.getTime();
+}
+
+export const birthdaySchema = z.iso.date().refine((value) => {
+  const timestamp = new Date(`${value}T00:00:00.000Z`).getTime();
+
+  return timestamp <= birthdayBoundary(MIN_AGE) && timestamp >= birthdayBoundary(MAX_AGE);
+}, 'Birthday must belong to a person between 13 and 120 years old');
+
 export const registerRequestSchema = z.strictObject({
   email: z.email(),
   password: z.string().min(8).max(128),
-  username: z.string().regex(/^[A-Za-z0-9_]{3,32}$/u),
+  username: usernameSchema,
 });
 
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
@@ -177,6 +200,11 @@ export const AUTH_ERROR_CODES = {
   UsernameTaken: 'auth.username_taken',
 } as const;
 
+export const USER_ERROR_CODES = {
+  FollowSelf: 'users.follow_self',
+  NotFound: 'users.not_found',
+} as const;
+
 export const API_ERROR_CODES = [
   'validation_error',
   'bad_request',
@@ -186,6 +214,8 @@ export const API_ERROR_CODES = [
   'conflict',
   'internal_error',
   'service_unavailable',
+  USER_ERROR_CODES.FollowSelf,
+  USER_ERROR_CODES.NotFound,
   AUTH_ERROR_CODES.CurrentPasswordInvalid,
   AUTH_ERROR_CODES.EmailTaken,
   AUTH_ERROR_CODES.InvalidCredentials,
