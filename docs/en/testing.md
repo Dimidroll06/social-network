@@ -8,15 +8,16 @@ The project has two test levels.
 
 Unit tests live next to the code in `src/**/*.spec.ts`. They cover controllers, health indicators, and environment schemas without a database or RabbitMQ. External dependencies are replaced with stubs.
 
-Contract tests live in `packages/contracts/src/**/*.spec.ts`. The package contains zod schemas for requests and responses. The schemas are the runtime source of truth, and the TypeScript types are inferred from them. The tests pin queue and pattern names, check that `usersContract` and `postsContract` cover every pattern, accept valid service responses, and reject invalid ones.
+Contract tests live in `packages/contracts/src/**/*.spec.ts`. The package contains zod schemas for requests and responses. The schemas are the runtime source of truth, and the TypeScript types are inferred from them. The tests pin queue and pattern names, check that `authContract`, `usersContract`, and `postsContract` cover every pattern, accept valid service responses, and reject invalid ones.
 
 Service controllers parse their own responses with the same schemas in unit tests. If the response shape drifts from the contract, the test fails.
 
 Auth is tested on three levels:
 
 - `packages/auth` — RS256 signing and verification, a foreign key, an expired token, a wrong `type`, issuer and audience, and mapping claims to `AuthPrincipal`.
-- `users-service` — registration and login, argon2id, refresh rotation, refresh reuse, logout, password change, env schemas.
-- `api-gateway` — `JwtAuthGuard`, `PermissionsGuard` in `all` and `any` modes, the Redis denylist, and the unified error format.
+- `auth-service` — session issuance with role assignment, refresh rotation with an identity lookup in users-service, refresh reuse, logout, session revocation, permission checks, env schemas.
+- `users-service` — registration and login, argon2id, compensation when auth-service fails, password change, identity RPC, env schemas.
+- `api-gateway` — `JwtAuthGuard`, `PermissionsGuard` in `all` and `any` modes, the Redis denylist, register/login routed to users-service and refresh/logout to auth-service, and the unified error format.
 
 These tests do not start Redis or RabbitMQ: dependencies are stubbed and keys are generated in memory.
 
@@ -24,6 +25,7 @@ These tests do not start Redis or RabbitMQ: dependencies are stubbed and keys ar
 
 ```bash
 pnpm test                  # unit and contracts in every package
+pnpm --filter auth-service test
 pnpm --filter users-service test
 pnpm --filter api-gateway test
 pnpm --filter @social-network/auth test

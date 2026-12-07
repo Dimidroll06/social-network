@@ -1,4 +1,36 @@
 services:
+  auth-db:
+    image: postgres:19.0-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${AUTH_DB_USER}
+      - POSTGRES_PASSWORD=${AUTH_DB_PASSWORD}
+      - POSTGRES_DB=auth
+    volumes:
+      - auth-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d auth"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - backend
+  auth-migrate:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.nest
+      target: migrator
+      args:
+        - SERVICE_NAME=auth-service
+    restart: "no"
+    depends_on:
+      auth-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${AUTH_DB_USER}:${AUTH_DB_PASSWORD}@auth-db:5432/auth
+    networks:
+      - backend
   posts-db:
     image: postgres:19.0-alpine
     restart: unless-stopped
@@ -94,6 +126,8 @@ services:
     networks:
       - backend
 volumes:
+  auth-data:
+    driver: local
   users-data:
     driver: local
   posts-data:

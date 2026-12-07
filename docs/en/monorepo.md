@@ -9,7 +9,8 @@ social-network/
 ├── apps/
 │   ├── web/                  React + Vite, static files served by nginx
 │   ├── api-gateway/          HTTP entry point, RPC client for services
-│   ├── users-service/        users, auth, profiles (RPC)
+│   ├── auth-service/         tokens, refresh sessions, RBAC (RPC)
+│   ├── users-service/        identity, passwords, profiles (RPC)
 │   └── posts-service/        posts and likes (RPC)
 ├── packages/
 │   ├── auth/                 RS256 JWT, shared Redis keys
@@ -48,13 +49,22 @@ social-network/
 - Health: `GET /health/services`, `GET /health/ready`.
 - Port: `3001`. Queue: `api-gateway`.
 
+### auth-service
+
+- Stack: NestJS, Prisma, PostgreSQL `auth`, Redis.
+- Owns token issuance and validation, refresh sessions, the denylist, and RBAC.
+- Queue: `auth-service`. RPC patterns: `auth.issueSession`, `auth.refresh`, `auth.logout`, `auth.revokeUserSessions`, `auth.assignRole`, `auth.removeUser`, `auth.checkPermission`, `auth.ping`, `auth.readiness`.
+- HTTP health: `GET /health/live`, `GET /health/ready`. Port: `3004`.
+- Owns the RBAC database. The only holder of the signing private key. Stores no passwords and no email.
+- On refresh it asks users-service for identity through `users.identity.findById`.
+
 ### users-service
 
-- Stack: NestJS, Prisma, PostgreSQL `users`, Redis.
-- Owns users, authentication, RBAC, and profiles.
-- Queue: `users-service`. RPC patterns: `users.ping`, `users.readiness`, `users.auth.*`.
+- Stack: NestJS, Prisma, PostgreSQL `users`.
+- Owns identity, passwords, and profiles. Sign-up, login, and password change run here.
+- Queue: `users-service`. RPC patterns: `users.register`, `users.login`, `users.changePassword`, `users.identity.findById`, `users.ping`, `users.readiness`.
 - HTTP health: `GET /health/live`, `GET /health/ready`. Port: `3002`.
-- Owns its database and never reads other services' tables. The only holder of the signing private key.
+- Owns its database and never reads other services' tables. It has no private key and no Redis; auth-service issues the session.
 
 ### posts-service
 
@@ -68,9 +78,10 @@ social-network/
 
 `@social-network/contracts` is the single source of truth for inter-service communication.
 
-- `common.ts`: `QUEUES`, ping/readiness types, `RpcMessage`.
+- `common.ts`: `QUEUES`, `SERVICE_NAMES`, ping/readiness types, `RpcMessage`.
 - `auth.ts`: roles, permissions, claims, `AuthPrincipal`/`AuthContext`, error codes, `RpcResult`.
-- `users.ts`: `USERS_SERVICE`, `UsersPatterns`, `UsersMessages`.
+- `auth-rpc.ts`: `AUTH_SERVICE`, `AuthPatterns`, `AuthMessages`, `authContract`.
+- `users.ts`: `USERS_SERVICE`, `UsersPatterns`, `UsersMessages`, `usersContract`.
 - `posts.ts`: `POSTS_SERVICE`, `PostsPatterns`, `PostsMessages`.
 
 `@social-network/auth` holds framework-agnostic RS256 signing and verification, `AuthTokenError`, and Redis key builders. It knows nothing about Nest or Prisma.
@@ -104,7 +115,7 @@ kubectl apply -k infra/kustomize/overlays/dev
 
 - The browser talks only to web and api-gateway.
 - api-gateway is the only component that knows both HTTP and RPC.
-- users-service and posts-service have no HTTP port. RabbitMQ only.
+- auth-service, users-service, and posts-service expose no HTTP to the outside. RabbitMQ is the main interface; the HTTP port exists only for health probes.
 - Each service owns its database. No cross-service JOINs or foreign keys.
 - Shared types live in `packages/contracts`, shared business models do not.
 
@@ -129,7 +140,7 @@ Local development:
 make dev              # infrastructure in Docker + pnpm dev
 ```
 
-`make dev` uses `deploy/compose/dev.yaml`: it publishes Postgres on 5433/5434 and RabbitMQ on 5672, and writes `apps/*/.env` with separate `DATABASE_URL` values. A plain `docker compose up` does not include this file.
+`make dev` uses `deploy/compose/dev.yaml`: it publishes Postgres on 5433/5434/5435 and RabbitMQ on 5672, and writes `apps/*/.env` with separate `DATABASE_URL` values. A plain `docker compose up` does not include this file.
 
 The same commands without the Makefile:
 

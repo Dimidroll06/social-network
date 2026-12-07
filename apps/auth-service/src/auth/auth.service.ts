@@ -1,29 +1,28 @@
-/* eslint-disable eslint/max-params, eslint/max-statements, eslint/no-ternary, unicorn/no-null */
+/* eslint-disable eslint/max-params, eslint/max-statements, eslint/no-magic-numbers, unicorn/no-null */
 import { Injectable } from '@nestjs/common';
 import { AuthTokenError } from '@social-network/auth';
 import {
   type ApiErrorCode,
+  type AssignRoleRequest,
   AUTH_ERROR_CODES,
   type AuthSession,
-  type ChangePasswordRequest,
-  type LoginRequest,
+  type CheckPermissionRequest,
+  type IssueSessionRequest,
   type LogoutRequest,
+  type PermissionCheck,
+  type PublicUser,
   type RefreshRequest,
   type RefreshTokenClaims,
-  type RegisterRequest,
-  ROLE_CODES,
+  type RemoveUserRequest,
+  type RevokeUserSessionsRequest,
   type RpcFailure,
   type RpcResult,
   type SuccessResponse,
 } from '@social-network/contracts';
-import {
-  isUniqueConstraintError,
-  UsersRepository,
-  type UserWithAuthorization,
-} from '../users/users.repository';
-import { PasswordHasher } from './password-hasher.service';
+import { type Authorization, RbacRepository } from './rbac.repository';
 import { RefreshTokenStore } from './refresh-token.store';
 import { TokenService } from './token.service';
+import { UsersRpcClient } from '../users/users-rpc.client';
 
 function failure(code: ApiErrorCode, message: string): RpcFailure {
   return {
@@ -39,66 +38,27 @@ function success(): RpcResult<SuccessResponse> {
   };
 }
 
-function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
-
 @Injectable()
 export class AuthService {
   constructor(
-    private readonly users: UsersRepository,
-    private readonly passwordHasher: PasswordHasher,
+    private readonly rbac: RbacRepository,
     private readonly tokens: TokenService,
     private readonly refreshTokens: RefreshTokenStore,
+    private readonly users: UsersRpcClient,
   ) {}
 
-  async register(input: RegisterRequest): Promise<RpcResult<AuthSession>> {
-    const email = normalizeEmail(input.email);
-
-    if ((await this.users.findByEmail(email)) !== null) {
-      return failure(AUTH_ERROR_CODES.EmailTaken, 'Email is already registered');
+  async issueSession(input: IssueSessionRequest): Promise<RpcResult<AuthSession>> {
+    if (input.assignDefaultRole === true) {
+      await this.rbac.assignRole(input.user.id, 'user');
     }
 
-    if ((await this.users.findByUsername(input.username)) !== null) {
-      return failure(AUTH_ERROR_CODES.UsernameTaken, 'Username is already taken');
+    const authorization = await this.rbac.getAuthorization(input.user.id);
+
+    if (authorization.roles.length === 0) {
+      return failure(AUTH_ERROR_CODES.Unauthorized, 'User has no assigned role');
     }
 
-    const passwordHash = await this.passwordHasher.hash(input.password);
-
-    try {
-      const user = await this.users.create({
-        email,
-        passwordHash,
-        roleCode: ROLE_CODES.User,
-        username: input.username,
-      });
-
-      return await this.createSession(user);
-    } catch (error) {
-      if (isUniqueConstraintError(error)) {
-        const target = (error.meta?.target ?? []).join(',');
-
-        return target.includes('username')
-          ? failure(AUTH_ERROR_CODES.UsernameTaken, 'Username is already taken')
-          : failure(AUTH_ERROR_CODES.EmailTaken, 'Email is already registered');
-      }
-
-      throw error;
-    }
-  }
-
-  async login(input: LoginRequest): Promise<RpcResult<AuthSession>> {
-    const user = await this.users.findByEmail(normalizeEmail(input.email));
-    const passwordMatches = await this.passwordHasher.verify(
-      input.password,
-      user?.passwordHash ?? null,
-    );
-
-    if (user === null || !passwordMatches) {
-      return failure(AUTH_ERROR_CODES.InvalidCredentials, 'Invalid email or password');
-    }
-
-    return this.createSession(user);
+    return this.createSession(input.user, authorization, input.sessionId);
   }
 
   async refresh(input: RefreshRequest): Promise<RpcResult<AuthSession>> {
@@ -130,7 +90,13 @@ export class AuthService {
       return failure(AUTH_ERROR_CODES.InvalidToken, 'Refresh token is invalid');
     }
 
-    return this.createSession(user, claims.sid);
+    const authorization = await this.rbac.getAuthorization(user.id);
+
+    if (authorization.roles.length === 0) {
+      return failure(AUTH_ERROR_CODES.Unauthorized, 'User has no assigned role');
+    }
+
+    return this.createSession(user, authorization, claims.sid);
   }
 
   async logout(input: LogoutRequest): Promise<RpcResult<SuccessResponse>> {
@@ -150,34 +116,44 @@ export class AuthService {
     return success();
   }
 
-  async changePassword(input: ChangePasswordRequest): Promise<RpcResult<SuccessResponse>> {
-    const user = await this.users.findById(input.auth.principal.userId);
-
-    if (user === null) {
-      return failure(AUTH_ERROR_CODES.InvalidToken, 'User is not available');
-    }
-
-    if (!(await this.passwordHasher.verify(input.currentPassword, user.passwordHash))) {
-      return failure(AUTH_ERROR_CODES.CurrentPasswordInvalid, 'Current password is invalid');
-    }
-
-    const passwordHash = await this.passwordHasher.hash(input.newPassword);
-    await this.users.updatePasswordHash(user.id, passwordHash);
-    await this.refreshTokens.revokeAllForUser(user.id);
-    await this.refreshTokens.revokeAccessTokensForUser(user.id, this.tokens.accessTtlSeconds);
-    await this.refreshTokens.denyAccessToken(
-      input.auth.principal.tokenId,
-      this.tokens.accessTtlSeconds,
-    );
+  async revokeUserSessions(input: RevokeUserSessionsRequest): Promise<RpcResult<SuccessResponse>> {
+    await this.refreshTokens.revokeAllForUser(input.userId);
+    await this.refreshTokens.revokeAccessTokensForUser(input.userId, this.tokens.accessTtlSeconds);
 
     return success();
   }
 
+  async assignRole(input: AssignRoleRequest): Promise<RpcResult<SuccessResponse>> {
+    await this.rbac.assignRole(input.userId, input.roleCode);
+
+    return success();
+  }
+
+  async removeUser(input: RemoveUserRequest): Promise<RpcResult<SuccessResponse>> {
+    await this.rbac.removeUser(input.userId);
+
+    return success();
+  }
+
+  async checkPermission(input: CheckPermissionRequest): Promise<RpcResult<PermissionCheck>> {
+    const authorization = await this.rbac.getAuthorization(input.userId);
+
+    return {
+      data: {
+        allowed: authorization.permissions.includes(input.permission),
+        permissions: authorization.permissions,
+        roles: authorization.roles,
+      },
+      ok: true,
+    };
+  }
+
   private async createSession(
-    user: UserWithAuthorization,
+    user: PublicUser,
+    authorization: Authorization,
     sessionId?: string,
   ): Promise<RpcResult<AuthSession>> {
-    const issued = this.tokens.issueSession(user, sessionId);
+    const issued = this.tokens.issueSession(user, authorization, sessionId);
 
     await this.refreshTokens.save({
       sessionId: issued.sessionId,

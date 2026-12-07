@@ -8,15 +8,16 @@
 
 Unit-тесты лежат рядом с кодом в `src/**/*.spec.ts`. Они проверяют контроллеры, health-индикаторы и схемы окружения без БД и RabbitMQ. Внешние зависимости подменяются заглушками.
 
-Контрактные тесты живут в `packages/contracts/src/**/*.spec.ts`. Пакет содержит zod-схемы запросов и ответов. Схемы — рантайм-источник истины, TypeScript-типы выводятся из них. Тесты фиксируют имена очередей и паттернов, проверяют полноту карт `usersContract` и `postsContract`, принимают валидные ответы сервисов и отклоняют неверные.
+Контрактные тесты живут в `packages/contracts/src/**/*.spec.ts`. Пакет содержит zod-схемы запросов и ответов. Схемы — рантайм-источник истины, TypeScript-типы выводятся из них. Тесты фиксируют имена очередей и паттернов, проверяют полноту карт `authContract`, `usersContract` и `postsContract`, принимают валидные ответы сервисов и отклоняют неверные.
 
 Контроллеры сервисов в unit-тестах парсят свои ответы теми же схемами. Если форма ответа разойдётся с контрактом, тест упадёт.
 
 Auth проверяется на трёх уровнях:
 
 - `packages/auth` — подпись и проверка RS256, чужой ключ, истёкший токен, неверный `type`, issuer и audience, преобразование claims в `AuthPrincipal`.
-- `users-service` — регистрация и логин, argon2id, ротация refresh, повторное использование refresh, logout, смена пароля, схемы env.
-- `api-gateway` — `JwtAuthGuard`, `PermissionsGuard` в режимах `all` и `any`, denylist в Redis и единый формат ошибок.
+- `auth-service` — выпуск сессии с выдачей роли, ротация refresh с запросом identity у users-service, повторное использование refresh, logout, отзыв сессий, проверка permission, схемы env.
+- `users-service` — регистрация и логин, argon2id, компенсация при ошибке auth-service, смена пароля, identity RPC, схемы env.
+- `api-gateway` — `JwtAuthGuard`, `PermissionsGuard` в режимах `all` и `any`, denylist в Redis, маршрутизация register/login в users-service и refresh/logout в auth-service, единый формат ошибок.
 
 Redis и RabbitMQ в этих тестах не поднимаются: зависимости подменяются заглушками, ключи генерируются в памяти.
 
@@ -24,6 +25,7 @@ Redis и RabbitMQ в этих тестах не поднимаются: зави
 
 ```bash
 pnpm test                  # unit и контракты во всех пакетах
+pnpm --filter auth-service test
 pnpm --filter users-service test
 pnpm --filter api-gateway test
 pnpm --filter @social-network/auth test

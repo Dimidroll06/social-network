@@ -4,6 +4,7 @@
 
 - **Статус:** accepted
 - **Дата:** 2026-12-01
+- **Обновление:** владение токенами, сессиями и RBAC передано auth-service, см. [ADR 0009](0009-extract-auth-service.md).
 - **Контекст:** [Архитектура](../architecture.md), [ADR 0005](0005-api-gateway-single-entry.md)
 
 ## Контекст и проблема

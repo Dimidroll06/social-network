@@ -9,10 +9,9 @@ import {
   type TokenVerifierOptions,
   verifyRefreshToken,
 } from '@social-network/auth';
-import type { AuthSession, RefreshTokenClaims } from '@social-network/contracts';
+import type { AuthSession, PublicUser, RefreshTokenClaims } from '@social-network/contracts';
 import type { Env } from '../config/env';
-import type { UserWithAuthorization } from '../users/users.repository';
-import { toPublicUser } from './auth.mapper';
+import type { Authorization } from './rbac.repository';
 
 export interface IssuedSession {
   refreshTokenId: string;
@@ -58,12 +57,20 @@ export class TokenService {
     return this.issuerOptions.accessTtlSeconds;
   }
 
-  issueSession(user: UserWithAuthorization, sessionId: string = randomUUID()): IssuedSession {
+  get refreshTtlSeconds(): number {
+    return this.issuerOptions.refreshTtlSeconds;
+  }
+
+  issueSession(
+    user: PublicUser,
+    authorization: Authorization,
+    sessionId: string = randomUUID(),
+  ): IssuedSession {
     const access = issueAccessToken(
       {
         email: user.email,
-        permissions: user.authorization.permissions,
-        roles: user.authorization.roles,
+        permissions: authorization.permissions,
+        roles: authorization.roles,
         sessionId,
         userId: user.id,
         username: user.username,
@@ -81,22 +88,18 @@ export class TokenService {
     return {
       refreshTokenId: refresh.tokenId,
       session: {
-        permissions: user.authorization.permissions,
-        roles: user.authorization.roles,
+        permissions: authorization.permissions,
+        roles: authorization.roles,
         tokens: {
           accessToken: access.token,
           expiresIn: this.issuerOptions.accessTtlSeconds,
           refreshToken: refresh.token,
           tokenType: 'Bearer',
         },
-        user: toPublicUser(user),
+        user,
       },
       sessionId,
     };
-  }
-
-  get refreshTtlSeconds(): number {
-    return this.issuerOptions.refreshTtlSeconds;
   }
 
   verifyRefreshToken(token: string): RefreshTokenClaims {

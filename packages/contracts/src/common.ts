@@ -8,12 +8,13 @@ export interface RpcMessage<TRequest, TResponse> {
 export type MessageContract = Record<string, RpcMessage<unknown, unknown>>;
 
 export const QUEUES = {
+  auth: 'auth-service',
   gateway: 'api-gateway',
   posts: 'posts-service',
   users: 'users-service',
 } as const;
 
-export const SERVICE_NAMES = [QUEUES.gateway, QUEUES.posts, QUEUES.users] as const;
+export const SERVICE_NAMES = [QUEUES.auth, QUEUES.gateway, QUEUES.posts, QUEUES.users] as const;
 
 export const serviceNameSchema = z.enum(SERVICE_NAMES);
 
