@@ -1,4 +1,40 @@
 services:
+  auth-service:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.nest
+      args:
+        - SERVICE_NAME=auth-service
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3004/health/ready || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      auth-db:
+        condition: service_healthy
+      auth-migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${AUTH_DB_USER}:${AUTH_DB_PASSWORD}@auth-db:5432/auth
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-social-network-api}
+      JWT_ISSUER: ${JWT_ISSUER:-social-network}
+      JWT_KEY_ID: ${JWT_KEY_ID:-dev}
+      JWT_PRIVATE_KEY_BASE64: ${JWT_PRIVATE_KEY_BASE64}
+      JWT_PUBLIC_KEY_BASE64: ${JWT_PUBLIC_KEY_BASE64}
+      JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-604800}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+    networks:
+      - backend
   users-service:
     build:
       context: ../..
@@ -19,20 +55,10 @@ services:
         condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
-      redis:
-        condition: service_healthy
     environment:
       DATABASE_URL: postgresql://${USERS_DB_USER}:${USERS_DB_PASSWORD}@users-db:5432/users
-      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
-      JWT_AUDIENCE: ${JWT_AUDIENCE:-social-network-api}
-      JWT_ISSUER: ${JWT_ISSUER:-social-network}
-      JWT_KEY_ID: ${JWT_KEY_ID:-dev}
-      JWT_PRIVATE_KEY_BASE64: ${JWT_PRIVATE_KEY_BASE64}
-      JWT_PUBLIC_KEY_BASE64: ${JWT_PUBLIC_KEY_BASE64}
-      JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-604800}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
-      REDIS_URL: redis://redis:6379
     networks:
       - backend
   posts-service:

@@ -3,7 +3,7 @@ SHELL := bash
 
 COMPOSE ?= docker compose
 DEV_OVERLAY := deploy/compose/dev.yaml
-INFRA_SERVICES := users-db posts-db rabbitmq redis
+INFRA_SERVICES := auth-db users-db posts-db rabbitmq redis
 SECRETS_DIR := .secrets
 TURBO_CACHE := .turbo/cache
 
@@ -37,13 +37,19 @@ auth-keys: env ## Generate the local JWT RSA key pair and store it in .env
 
 dev-env: env auth-keys ## Write per-app .env files for local development
 	@set -a; . ./.env; set +a; \
-	if [ ! -f apps/users-service/.env ]; then \
-		printf 'DATABASE_URL=postgresql://%s:%s@localhost:%s/users\nRABBITMQ_URL=amqp://%s:%s@localhost:%s\nREDIS_URL=redis://localhost:%s\nJWT_PRIVATE_KEY_BASE64=%s\nJWT_PUBLIC_KEY_BASE64=%s\nJWT_KEY_ID=%s\nJWT_ISSUER=%s\nJWT_AUDIENCE=%s\n' \
-			"$$USERS_DB_USER" "$$USERS_DB_PASSWORD" "$${USERS_DB_PORT:-5433}" \
+	if [ ! -f apps/auth-service/.env ]; then \
+		printf 'DATABASE_URL=postgresql://%s:%s@localhost:%s/auth\nRABBITMQ_URL=amqp://%s:%s@localhost:%s\nREDIS_URL=redis://localhost:%s\nJWT_PRIVATE_KEY_BASE64=%s\nJWT_PUBLIC_KEY_BASE64=%s\nJWT_KEY_ID=%s\nJWT_ISSUER=%s\nJWT_AUDIENCE=%s\n' \
+			"$$AUTH_DB_USER" "$$AUTH_DB_PASSWORD" "$${AUTH_DB_PORT:-5435}" \
 			"$$RABBITMQ_USER" "$$RABBITMQ_PASSWORD" "$${RABBITMQ_PORT:-5672}" \
 			"$${REDIS_PORT:-6379}" \
 			"$$JWT_PRIVATE_KEY_BASE64" "$$JWT_PUBLIC_KEY_BASE64" \
 			"$${JWT_KEY_ID:-dev}" "$${JWT_ISSUER:-social-network}" "$${JWT_AUDIENCE:-social-network-api}" \
+			> apps/auth-service/.env; \
+	fi; \
+	if [ ! -f apps/users-service/.env ]; then \
+		printf 'DATABASE_URL=postgresql://%s:%s@localhost:%s/users\nRABBITMQ_URL=amqp://%s:%s@localhost:%s\n' \
+			"$$USERS_DB_USER" "$$USERS_DB_PASSWORD" "$${USERS_DB_PORT:-5433}" \
+			"$$RABBITMQ_USER" "$$RABBITMQ_PASSWORD" "$${RABBITMQ_PORT:-5672}" \
 			> apps/users-service/.env; \
 	fi; \
 	if [ ! -f apps/api-gateway/.env ]; then \
@@ -85,6 +91,7 @@ dev: dev-env ## Run infra in Docker and apps with watch mode
 	pnpm dev
 
 migrate: env ## Apply pending migrations in containers
+	$(COMPOSE) run --rm --build auth-migrate
 	$(COMPOSE) run --rm --build users-migrate
 	$(COMPOSE) run --rm --build posts-migrate
 
