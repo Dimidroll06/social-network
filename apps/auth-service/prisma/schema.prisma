@@ -58,3 +58,18 @@ model UserRole {
   @@index([userId])
   @@map("user_roles")
 }
+
+model RoleAudit {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  actorId    String   @map("actor_id") @db.Uuid
+  action     String
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id")
+  before     Json?    @db.JsonB
+  after      Json?    @db.JsonB
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+  @@map("role_audit")
+}

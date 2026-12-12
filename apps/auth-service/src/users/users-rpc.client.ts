@@ -1,5 +1,4 @@
-/* eslint-disable unicorn/no-null */
-/* eslint-disable eslint/init-declarations */
+/* eslint-disable eslint/init-declarations, unicorn/no-null */
 import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import type { ClientProxy } from '@nestjs/microservices';
 import {
@@ -9,22 +8,27 @@ import {
   USERS_SERVICE,
   UsersPatterns,
 } from '@social-network/contracts';
-import { firstValueFrom, timeout } from 'rxjs';
+import { ResilientRpcClient } from '@social-network/rpc';
 
 const RPC_TIMEOUT_MS = 5000;
+
 @Injectable()
 export class UsersRpcClient {
-  constructor(@Inject(USERS_SERVICE) private readonly users: ClientProxy) {}
+  private readonly rpc: ResilientRpcClient;
+
+  constructor(@Inject(USERS_SERVICE) users: ClientProxy) {
+    this.rpc = new ResilientRpcClient(users, {
+      retryAttempts: 0,
+      serviceName: 'users-service',
+      timeoutMs: RPC_TIMEOUT_MS,
+    });
+  }
 
   async findById(id: string): Promise<PublicUser | null> {
     let result: RpcResult<PublicUser>;
 
     try {
-      result = await firstValueFrom(
-        this.users
-          .send<RpcResult<PublicUser>>(UsersPatterns.IdentityFindById, { id })
-          .pipe(timeout(RPC_TIMEOUT_MS)),
-      );
+      result = await this.rpc.send<RpcResult<PublicUser>>(UsersPatterns.IdentityFindById, { id });
     } catch {
       throw new ServiceUnavailableException({
         code: 'service_unavailable',

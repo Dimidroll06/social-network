@@ -1,4 +1,4 @@
-/* eslint-disable eslint/no-magic-numbers, typescript/unbound-method, unicorn/no-null */
+/* eslint-disable eslint/max-lines, eslint/no-magic-numbers, typescript/unbound-method, unicorn/no-null */
 import {
   AUTH_ERROR_CODES,
   type AuthSession,
@@ -8,11 +8,14 @@ import {
 } from '@social-network/contracts';
 import type { UsersRpcClient } from '../users/users-rpc.client';
 import { AuthService } from './auth.service';
-import type { RbacRepository } from './rbac.repository';
+import { type AuditEntry, RbacError, type RbacRepository, type RoleView } from './rbac.repository';
 import type { RefreshTokenStore } from './refresh-token.store';
 import type { TokenService } from './token.service';
 
 const userId = '019a8f5c-0000-7000-8000-000000000001';
+const otherUserId = '019a8f5c-0000-7000-8000-000000000004';
+const roleId = '019a8f5c-0000-7000-8000-000000000005';
+const auditId = '019a8f5c-0000-7000-8000-000000000006';
 const sessionId = '019a8f5c-0000-7000-8000-000000000002';
 const refreshTokenId = '019a8f5c-0000-7000-8000-000000000003';
 const now = Math.floor(Date.now() / 1000);
@@ -41,6 +44,48 @@ const authSession: AuthSession = {
   user: publicUser,
 };
 
+const roleView: RoleView = {
+  code: 'editor',
+  createdAt: new Date('2026-12-12T10:00:00.000Z'),
+  description: 'Content editor',
+  id: roleId,
+  isSystem: false,
+  name: 'Editor',
+  permissions: ['post:read', 'post:create'],
+  updatedAt: new Date('2026-12-12T11:00:00.000Z'),
+};
+
+const auditEntry: AuditEntry = {
+  action: 'role.create',
+  actorId: userId,
+  after: { code: 'editor' },
+  before: null,
+  createdAt: new Date('2026-12-12T12:00:00.000Z'),
+  id: auditId,
+  targetId: roleId,
+  targetType: 'role',
+};
+
+const adminAuth = {
+  principal: {
+    permissions: [PERMISSIONS.AdminManage],
+    roles: [ROLE_CODES.Admin],
+    sessionId,
+    tokenId: refreshTokenId,
+    userId,
+  },
+};
+
+const userAuth = {
+  principal: {
+    permissions: [PERMISSIONS.ProfileRead],
+    roles: [ROLE_CODES.User],
+    sessionId,
+    tokenId: refreshTokenId,
+    userId,
+  },
+};
+
 interface Harness {
   rbac: jest.Mocked<RbacRepository>;
   refreshTokens: jest.Mocked<RefreshTokenStore>;
@@ -52,8 +97,16 @@ interface Harness {
 function createHarness(): Harness {
   const rbac = {
     assignRole: jest.fn(),
+    createRole: jest.fn(),
+    deleteRole: jest.fn(),
     getAuthorization: jest.fn(),
+    getUserRoleCodes: jest.fn(),
+    listAudit: jest.fn(),
+    listPermissions: jest.fn(),
+    listRoles: jest.fn(),
     removeUser: jest.fn(),
+    setUserRoles: jest.fn(),
+    updateRole: jest.fn(),
   } as unknown as jest.Mocked<RbacRepository>;
   const tokens = {
     accessTtlSeconds: 900,
@@ -272,6 +325,221 @@ describe('AuthService', () => {
           roles: authorization.roles,
         },
         ok: true,
+      });
+    });
+  });
+
+  describe('admin RBAC', () => {
+    it('rejects admin operations without the admin:manage permission', async () => {
+      expect.hasAssertions();
+
+      const { rbac, service } = createHarness();
+
+      const result = await service.listRoles({ auth: userAuth });
+
+      expect(result).toStrictEqual({
+        error: {
+          code: AUTH_ERROR_CODES.PermissionDenied,
+          message: 'admin:manage permission is required',
+        },
+        ok: false,
+      });
+      expect(rbac.listRoles).not.toHaveBeenCalled();
+    });
+
+    it('lists roles with ISO timestamps and sorted permissions', async () => {
+      expect.hasAssertions();
+
+      const { rbac, service } = createHarness();
+      rbac.listRoles.mockResolvedValue([roleView]);
+
+      const result = await service.listRoles({ auth: adminAuth });
+
+      expect(result).toStrictEqual({
+        data: {
+          items: [
+            {
+              code: 'editor',
+              createdAt: '2026-12-12T10:00:00.000Z',
+              description: 'Content editor',
+              id: roleId,
+              isSystem: false,
+              name: 'Editor',
+              permissions: ['post:create', 'post:read'],
+              updatedAt: '2026-12-12T11:00:00.000Z',
+            },
+          ],
+        },
+        ok: true,
+      });
+    });
+
+    it('lists permissions through the admin gate', async () => {
+      expect.hasAssertions();
+
+      const { rbac, service } = createHarness();
+      rbac.listPermissions.mockResolvedValue([
+        { code: 'admin:manage', description: 'Manage platform resources', id: roleId },
+      ]);
+
+      const result = await service.listPermissions({ auth: adminAuth });
+
+      expect(result).toStrictEqual({
+        data: {
+          items: [
+            {
+              code: 'admin:manage',
+              description: 'Manage platform resources',
+              id: roleId,
+            },
+          ],
+        },
+        ok: true,
+      });
+    });
+
+    it('creates roles with the principal user as the actor', async () => {
+      expect.hasAssertions();
+
+      const { rbac, service } = createHarness();
+      rbac.createRole.mockResolvedValue(roleView);
+
+      const result = await service.createRole({
+        auth: adminAuth,
+        code: 'editor',
+        description: 'Content editor',
+        name: 'Editor',
+        permissions: ['post:read'],
+      });
+
+      expect(result).toStrictEqual({ data: { success: true }, ok: true });
+      expect(rbac.createRole).toHaveBeenCalledWith({
+        actorId: userId,
+        code: 'editor',
+        description: 'Content editor',
+        name: 'Editor',
+        permissions: ['post:read'],
+      });
+    });
+
+    it('updates and deletes roles through the admin gate', async () => {
+      expect.hasAssertions();
+
+      const { rbac, service } = createHarness();
+      rbac.updateRole.mockResolvedValue(roleView);
+      rbac.deleteRole.mockResolvedValue();
+
+      const updated = await service.updateRole({
+        auth: adminAuth,
+        name: 'Editor',
+        permissions: ['post:read'],
+        roleId,
+      });
+      const deleted = await service.deleteRole({ auth: adminAuth, roleId });
+
+      expect(updated).toStrictEqual({ data: { success: true }, ok: true });
+      expect(deleted).toStrictEqual({ data: { success: true }, ok: true });
+      expect(rbac.updateRole).toHaveBeenCalledWith({
+        actorId: userId,
+        description: undefined,
+        name: 'Editor',
+        permissions: ['post:read'],
+        roleId,
+      });
+      expect(rbac.deleteRole).toHaveBeenCalledWith(roleId, userId);
+    });
+
+    it('maps repository RBAC errors to contract failures', async () => {
+      expect.hasAssertions();
+
+      const { rbac, service } = createHarness();
+      rbac.deleteRole.mockRejectedValue(
+        new RbacError(AUTH_ERROR_CODES.SystemRole, 'System roles cannot be deleted'),
+      );
+      rbac.setUserRoles.mockRejectedValue(
+        new RbacError(AUTH_ERROR_CODES.LastAdmin, 'Cannot remove the last admin'),
+      );
+
+      await expect(service.deleteRole({ auth: adminAuth, roleId })).resolves.toStrictEqual({
+        error: {
+          code: AUTH_ERROR_CODES.SystemRole,
+          message: 'System roles cannot be deleted',
+        },
+        ok: false,
+      });
+      await expect(
+        service.setUserRoles({ auth: adminAuth, roleCodes: [], userId: otherUserId }),
+      ).resolves.toStrictEqual({
+        error: {
+          code: AUTH_ERROR_CODES.LastAdmin,
+          message: 'Cannot remove the last admin',
+        },
+        ok: false,
+      });
+    });
+
+    it('reads and replaces user roles through the admin gate', async () => {
+      expect.hasAssertions();
+
+      const { rbac, service } = createHarness();
+      rbac.getUserRoleCodes.mockResolvedValue(['editor', 'user']);
+      rbac.setUserRoles.mockResolvedValue(['user']);
+
+      const current = await service.getUserRoles({ auth: adminAuth, userId: otherUserId });
+      const replaced = await service.setUserRoles({
+        auth: adminAuth,
+        roleCodes: ['user'],
+        userId: otherUserId,
+      });
+
+      expect(current).toStrictEqual({
+        data: { roles: ['editor', 'user'] },
+        ok: true,
+      });
+      expect(replaced).toStrictEqual({ data: { success: true }, ok: true });
+      expect(rbac.setUserRoles).toHaveBeenCalledWith(otherUserId, ['user'], userId);
+    });
+
+    it('lists audit entries with ISO timestamps and cursor pagination', async () => {
+      expect.hasAssertions();
+
+      const { rbac, service } = createHarness();
+      rbac.listAudit.mockResolvedValue({
+        items: [auditEntry],
+        nextCursor: '019a8f5c-0000-7000-8000-000000000007',
+      });
+
+      const result = await service.listAudit({
+        auth: adminAuth,
+        cursor: auditId,
+        limit: 10,
+        targetId: roleId,
+        targetType: 'role',
+      });
+
+      expect(result).toStrictEqual({
+        data: {
+          items: [
+            {
+              action: 'role.create',
+              actorId: userId,
+              after: { code: 'editor' },
+              before: null,
+              createdAt: '2026-12-12T12:00:00.000Z',
+              id: auditId,
+              targetId: roleId,
+              targetType: 'role',
+            },
+          ],
+          nextCursor: '019a8f5c-0000-7000-8000-000000000007',
+        },
+        ok: true,
+      });
+      expect(rbac.listAudit).toHaveBeenCalledWith({
+        cursor: auditId,
+        limit: 10,
+        targetId: roleId,
+        targetType: 'role',
       });
     });
   });

@@ -15,13 +15,18 @@ const now = new Date('2026-12-07T00:00:00.000Z');
 
 const user: UserRecord = {
   bio: null,
+  bioVisibility: 'everyone',
   birthday: null,
+  birthdayVisibility: 'friends',
   createdAt: now,
   displayName: null,
+  displayNameVisibility: 'everyone',
   email: 'alice@example.com',
+  followListsVisibility: 'everyone',
   followersCount: 0,
   followingCount: 0,
   id: userId,
+  isPrivate: false,
   passwordHash: 'password-hash',
   updatedAt: now,
   username: 'alice',

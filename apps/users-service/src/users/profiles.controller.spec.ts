@@ -16,15 +16,27 @@ const auth = {
 const profile = {
   bio: null,
   birthday: null,
+  canViewFollowLists: true,
+  canViewPosts: true,
   createdAt: '2026-12-07T00:00:00.000Z',
   displayName: null,
   followersCount: 0,
   followingCount: 0,
   id: auth.principal.userId,
   isFollowing: false,
+  isPrivate: false,
   isSelf: true,
+  relationship: 'self',
   username: 'alice',
-};
+} as const;
+
+const privacy = {
+  bioVisibility: 'everyone',
+  birthdayVisibility: 'friends',
+  displayNameVisibility: 'everyone',
+  followListsVisibility: 'everyone',
+  isPrivate: false,
+} as const;
 
 function createController(): {
   controller: ProfilesController;
@@ -37,6 +49,7 @@ function createController(): {
     me: jest.fn(),
     search: jest.fn(),
     update: jest.fn(),
+    updatePrivacy: jest.fn(),
   } as unknown as jest.Mocked<ProfilesService>;
 
   return { controller: new ProfilesController(profiles), profiles };
@@ -61,13 +74,32 @@ describe('ProfilesController', () => {
 
     const { controller, profiles } = createController();
     profiles.update.mockResolvedValue({
-      data: { ...profile, email: 'alice@example.com' },
+      data: { ...profile, email: 'alice@example.com', privacy },
       ok: true,
     });
 
     await controller.update({ auth, displayName: 'Alice' });
 
     expect(profiles.update).toHaveBeenCalledWith({ auth, displayName: 'Alice' });
+  });
+
+  it('delegates privacy updates', async () => {
+    expect.hasAssertions();
+
+    const { controller, profiles } = createController();
+    const ownProfile = {
+      ...profile,
+      email: 'alice@example.com',
+      privacy: { ...privacy, isPrivate: true },
+    };
+    profiles.updatePrivacy.mockResolvedValue({ data: ownProfile, ok: true });
+
+    const response = await controller.updatePrivacy({ auth, isPrivate: true });
+
+    expect(profiles.updatePrivacy).toHaveBeenCalledWith({ auth, isPrivate: true });
+    expect(usersContract[UsersPatterns.PrivacyUpdate].response.parse(response)).toStrictEqual(
+      response,
+    );
   });
 
   it('delegates pagination for followers', async () => {

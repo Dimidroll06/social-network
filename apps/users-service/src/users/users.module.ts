@@ -10,15 +10,26 @@ import { FollowsRepository } from './follows.repository';
 import { FollowsService } from './follows.service';
 import { IdentityChangeService } from './identity-change.service';
 import { IdentityController } from './identity.controller';
+import { MaintenanceController } from './maintenance.controller';
+import { MaintenanceService } from './maintenance.service';
 import { PasswordHasher } from './password-hasher.service';
 import { ProfilesController } from './profiles.controller';
 import { ProfilesService } from './profiles.service';
+import { RelationshipsController } from './relationships.controller';
+import { RelationshipsService } from './relationships.service';
 import { UsersAuthController } from './users-auth.controller';
 import { UsersAuthService } from './users-auth.service';
 import { UsersRepository } from './users.repository';
 
 @Module({
-  controllers: [FollowsController, IdentityController, ProfilesController, UsersAuthController],
+  controllers: [
+    FollowsController,
+    IdentityController,
+    MaintenanceController,
+    ProfilesController,
+    RelationshipsController,
+    UsersAuthController,
+  ],
   exports: [UsersRepository],
   imports: [
     ClientsModule.registerAsync([
@@ -42,8 +53,10 @@ import { UsersRepository } from './users.repository';
     FollowsRepository,
     FollowsService,
     IdentityChangeService,
+    MaintenanceService,
     PasswordHasher,
     ProfilesService,
+    RelationshipsService,
     UsersAuthService,
     UsersRepository,
   ],

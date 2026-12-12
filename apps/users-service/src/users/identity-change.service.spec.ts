@@ -10,13 +10,18 @@ const userId = '019a8f5c-0000-7000-8000-000000000001';
 
 const user: UserRecord = {
   bio: null,
+  bioVisibility: 'everyone',
   birthday: null,
+  birthdayVisibility: 'friends',
   createdAt: now,
   displayName: null,
+  displayNameVisibility: 'everyone',
   email: 'alice@example.com',
+  followListsVisibility: 'everyone',
   followersCount: 0,
   followingCount: 0,
   id: userId,
+  isPrivate: false,
   passwordHash: 'password-hash',
   updatedAt: now,
   username: 'Alice',

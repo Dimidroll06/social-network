@@ -1,16 +1,22 @@
 /* eslint-disable eslint/max-params, eslint/no-magic-numbers, eslint/no-ternary, unicorn/no-null */
 import { Injectable } from '@nestjs/common';
+import type { Audience } from '@social-network/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface UserRecord {
   bio: string | null;
+  bioVisibility: Audience;
   birthday: Date | null;
+  birthdayVisibility: Audience;
   createdAt: Date;
   displayName: string | null;
+  displayNameVisibility: Audience;
   email: string;
+  followListsVisibility: Audience;
   followersCount: number;
   followingCount: number;
   id: string;
+  isPrivate: boolean;
   passwordHash: string;
   updatedAt: Date;
   username: string;
@@ -39,6 +45,14 @@ export interface IdentityInput {
   usernameLower?: string;
 }
 
+export interface PrivacyInput {
+  bioVisibility?: Audience;
+  birthdayVisibility?: Audience;
+  displayNameVisibility?: Audience;
+  followListsVisibility?: Audience;
+  isPrivate?: boolean;
+}
+
 @Injectable()
 export class UsersRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -49,6 +63,10 @@ export class UsersRepository {
 
   findById(id: string): Promise<UserRecord | null> {
     return this.prisma.user.findUnique({ where: { id } });
+  }
+
+  findByIds(ids: string[]): Promise<UserRecord[]> {
+    return this.prisma.user.findMany({ where: { id: { in: ids } } });
   }
 
   findByUsername(username: string): Promise<UserRecord | null> {
@@ -82,6 +100,13 @@ export class UsersRepository {
     });
   }
 
+  updatePrivacy(userId: string, input: PrivacyInput): Promise<UserRecord> {
+    return this.prisma.user.update({
+      data: input,
+      where: { id: userId },
+    });
+  }
+
   updateIdentity(userId: string, input: IdentityInput): Promise<UserRecord> {
     return this.prisma.user.update({
       data: input,
@@ -91,6 +116,24 @@ export class UsersRepository {
 
   async deleteById(userId: string): Promise<void> {
     await this.prisma.user.delete({ where: { id: userId } });
+  }
+
+  reconcileCounters(): Promise<number> {
+    return this.prisma.$executeRaw`
+      UPDATE "users" AS u
+      SET "followers_count" = (
+            SELECT COUNT(*)::int FROM "follows" AS f WHERE f."following_id" = u."id"
+          ),
+          "following_count" = (
+            SELECT COUNT(*)::int FROM "follows" AS f WHERE f."follower_id" = u."id"
+          )
+      WHERE u."followers_count" <> (
+              SELECT COUNT(*)::int FROM "follows" AS f WHERE f."following_id" = u."id"
+            )
+         OR u."following_count" <> (
+              SELECT COUNT(*)::int FROM "follows" AS f WHERE f."follower_id" = u."id"
+            )
+    `;
   }
 
   async search(query: string, viewerId: string, limit: number, cursor?: string): Promise<UserPage> {

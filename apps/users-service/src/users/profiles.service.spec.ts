@@ -1,4 +1,4 @@
-/* eslint-disable eslint/id-length, eslint/no-magic-numbers, eslint/sort-keys, typescript/unbound-method, unicorn/no-null */
+/* eslint-disable eslint/id-length, eslint/no-magic-numbers, typescript/unbound-method, unicorn/no-null */
 import { PERMISSIONS, ROLE_CODES } from '@social-network/contracts';
 import type { FollowsRepository } from './follows.repository';
 import { ProfilesService } from './profiles.service';
@@ -10,13 +10,18 @@ const userId = '019a8f5c-0000-7000-8000-000000000002';
 
 const user: UserRecord = {
   bio: 'Backend and SRE',
+  bioVisibility: 'everyone',
   birthday: new Date('1995-05-20T00:00:00.000Z'),
+  birthdayVisibility: 'friends',
   createdAt: now,
   displayName: 'Alice',
+  displayNameVisibility: 'everyone',
   email: 'alice@example.com',
+  followListsVisibility: 'everyone',
   followersCount: 3,
   followingCount: 5,
   id: userId,
+  isPrivate: false,
   passwordHash: 'password-hash',
   updatedAt: now,
   username: 'Alice',
@@ -48,35 +53,44 @@ function createHarness(): {
     listFollowers: jest.fn(),
     listFollowing: jest.fn(),
     search: jest.fn(),
+    updatePrivacy: jest.fn(),
     updateProfile: jest.fn(),
   } as unknown as jest.Mocked<UsersRepository>;
-  const follows = { isFollowing: jest.fn() } as unknown as jest.Mocked<FollowsRepository>;
+  const follows = {
+    relationship: jest.fn(),
+    relationships: jest.fn(),
+  } as unknown as jest.Mocked<FollowsRepository>;
 
   return { follows, service: new ProfilesService(users, follows), users };
 }
 
 describe('ProfilesService', () => {
-  it('returns a public profile with the viewer follow state', async () => {
+  it('returns a public profile with the viewer relationship', async () => {
     expect.hasAssertions();
 
     const { follows, service, users } = createHarness();
     users.findByUsernameLower.mockResolvedValue(user);
-    follows.isFollowing.mockResolvedValue(true);
+    follows.relationship.mockResolvedValue('follower');
 
     const result = await service.getProfile({ auth, username: 'ALICE' });
 
     expect(users.findByUsernameLower).toHaveBeenCalledWith('alice');
+    expect(follows.relationship).toHaveBeenCalledWith(viewerId, user.id);
     expect(result).toStrictEqual({
       data: {
         bio: user.bio,
-        birthday: '1995-05-20',
+        birthday: null,
+        canViewFollowLists: true,
+        canViewPosts: true,
         createdAt: now.toISOString(),
         displayName: user.displayName,
         followersCount: user.followersCount,
         followingCount: user.followingCount,
         id: user.id,
         isFollowing: true,
+        isPrivate: false,
         isSelf: false,
+        relationship: 'follower',
         username: user.username,
       },
       ok: true,
@@ -95,19 +109,22 @@ describe('ProfilesService', () => {
     });
   });
 
-  it('marks the own profile and skips the follow lookup', async () => {
+  it('marks the own profile with the self relationship', async () => {
     expect.hasAssertions();
 
     const { follows, service, users } = createHarness();
     users.findByUsernameLower.mockResolvedValue(user);
+    follows.relationship.mockResolvedValue('self');
 
     const result = await service.getProfile({
       auth: { principal: { ...auth.principal, userId } },
       username: 'alice',
     });
 
-    expect(follows.isFollowing).not.toHaveBeenCalled();
-    expect(result).toMatchObject({ data: { isSelf: true, isFollowing: false }, ok: true });
+    expect(result).toMatchObject({
+      data: { isFollowing: false, isSelf: true, relationship: 'self' },
+      ok: true,
+    });
   });
 
   it('normalizes empty profile fields to null', async () => {
@@ -151,7 +168,7 @@ describe('ProfilesService', () => {
     });
   });
 
-  it('returns the own profile with email', async () => {
+  it('returns the own profile with email and privacy settings', async () => {
     expect.hasAssertions();
 
     const { service, users } = createHarness();
@@ -159,18 +176,34 @@ describe('ProfilesService', () => {
 
     const result = await service.me({ auth });
 
-    expect(result).toMatchObject({ data: { email: user.email, isSelf: true }, ok: true });
+    expect(result).toMatchObject({
+      data: {
+        email: user.email,
+        isSelf: true,
+        privacy: {
+          bioVisibility: 'everyone',
+          birthdayVisibility: 'friends',
+          displayNameVisibility: 'everyone',
+          followListsVisibility: 'everyone',
+          isPrivate: false,
+        },
+        relationship: 'self',
+      },
+      ok: true,
+    });
   });
 
-  it('maps search results to user summaries', async () => {
+  it('maps search results to visibility-aware summaries', async () => {
     expect.hasAssertions();
 
-    const { service, users } = createHarness();
-    users.search.mockResolvedValue(page([{ isFollowing: true, user }], 'cursor'));
+    const { follows, service, users } = createHarness();
+    users.search.mockResolvedValue(page([{ isFollowing: false, user }], 'cursor'));
+    follows.relationships.mockResolvedValue(new Map([[user.id, 'follower']]));
 
     const result = await service.search({ auth, limit: 20, q: 'ali' });
 
     expect(users.search).toHaveBeenCalledWith('ali', viewerId, 20, undefined);
+    expect(follows.relationships).toHaveBeenCalledWith(viewerId, [user.id]);
     expect(result).toStrictEqual({
       data: {
         items: [
@@ -178,6 +211,7 @@ describe('ProfilesService', () => {
             displayName: user.displayName,
             id: user.id,
             isFollowing: true,
+            isPrivate: false,
             username: user.username,
           },
         ],
@@ -190,14 +224,30 @@ describe('ProfilesService', () => {
   it('returns followers through the repository', async () => {
     expect.hasAssertions();
 
-    const { service, users } = createHarness();
+    const { follows, service, users } = createHarness();
     users.findByUsernameLower.mockResolvedValue(user);
+    follows.relationship.mockResolvedValue('none');
+    follows.relationships.mockResolvedValue(new Map());
     users.listFollowers.mockResolvedValue(page([{ isFollowing: false, user }]));
 
     const result = await service.followers({ auth, limit: 20, username: 'alice' });
 
     expect(users.listFollowers).toHaveBeenCalledWith(userId, viewerId, 20, undefined);
     expect(result).toMatchObject({ data: { items: [{ id: user.id }], nextCursor: null } });
+  });
+
+  it('hides follow lists when the profile does not allow them', async () => {
+    expect.hasAssertions();
+
+    const { follows, service, users } = createHarness();
+    users.findByUsernameLower.mockResolvedValue({ ...user, followListsVisibility: 'friends' });
+    follows.relationship.mockResolvedValue('following');
+
+    await expect(service.followers({ auth, limit: 20, username: 'alice' })).resolves.toStrictEqual({
+      error: { code: 'profile.hidden', message: 'Follow lists are hidden' },
+      ok: false,
+    });
+    expect(users.listFollowers).not.toHaveBeenCalled();
   });
 
   it('returns not_found for followers of an unknown user', async () => {
@@ -214,8 +264,10 @@ describe('ProfilesService', () => {
   it('returns following through the repository', async () => {
     expect.hasAssertions();
 
-    const { service, users } = createHarness();
+    const { follows, service, users } = createHarness();
     users.findByUsernameLower.mockResolvedValue(user);
+    follows.relationship.mockResolvedValue('none');
+    follows.relationships.mockResolvedValue(new Map());
     users.listFollowing.mockResolvedValue(page([]));
 
     await expect(service.following({ auth, limit: 20, username: 'alice' })).resolves.toStrictEqual({
