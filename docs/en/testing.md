@@ -22,6 +22,8 @@ Coverage by package:
 
 These tests do not start Redis or RabbitMQ: dependencies are stubbed and keys are generated in memory.
 
+Every service wires `test/setup-nest-logs.ts` through `setupFilesAfterEnv`. The file patches `warn`, `error`, and `fatal` on `Logger` and throws. A test fails on an unexpected Nest log, not only on a failed assert. Logs a test checks on purpose are captured with `jest.spyOn` inside that test.
+
 ## Commands
 
 ```bash

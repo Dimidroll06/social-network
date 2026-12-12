@@ -1,5 +1,5 @@
 /* eslint-disable eslint/no-magic-numbers, typescript/no-unsafe-assignment */
-import { type ArgumentsHost, BadRequestException, HttpException } from '@nestjs/common';
+import { type ArgumentsHost, BadRequestException, HttpException, Logger } from '@nestjs/common';
 import { ApiExceptionFilter } from './api-exception.filter';
 
 function createHost(
@@ -27,6 +27,16 @@ function createHost(
 
 describe('ApiExceptionFilter', () => {
   const filter = new ApiExceptionFilter();
+  let errorSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    // eslint-disable-next-line jest/prefer-mock-return-shorthand, unicorn/no-useless-undefined
+    errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    errorSpy.mockRestore();
+  });
 
   it('serializes an HttpException into the unified error shape', () => {
     expect.hasAssertions();
@@ -98,6 +108,7 @@ describe('ApiExceptionFilter', () => {
         statusCode: 500,
       }),
     );
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('database is on fire'));
   });
 
   it('maps HTTP 429 to too_many_requests', () => {

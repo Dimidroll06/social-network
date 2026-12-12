@@ -1,4 +1,5 @@
 /* eslint-disable eslint/no-magic-numbers, typescript/no-unsafe-assignment, unicorn/no-null */
+import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { ClientProxy } from '@nestjs/microservices';
 import { POST_EVENT_TYPES, type PostLikeEvent } from '@social-network/contracts';
@@ -62,6 +63,17 @@ function createHarness(): {
 }
 
 describe('OutboxRelayService', () => {
+  let warnSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    // eslint-disable-next-line jest/prefer-mock-return-shorthand, unicorn/no-useless-undefined
+    warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    warnSpy.mockRestore();
+  });
+
   it('publishes pending events and marks them as published', async () => {
     expect.hasAssertions();
 
@@ -95,6 +107,9 @@ describe('OutboxRelayService', () => {
       data: { attempts: 1, lastError: 'rabbit is down' },
       where: { id: eventId },
     });
+    expect(warnSpy).toHaveBeenCalledWith(
+      `Outbox event ${eventId} failed on attempt 1: rabbit is down`,
+    );
   });
 
   it('stops retrying after the maximum number of attempts', async () => {
@@ -114,6 +129,9 @@ describe('OutboxRelayService', () => {
       },
       where: { id: eventId },
     });
+    expect(warnSpy).toHaveBeenCalledWith(
+      `Outbox event ${eventId} failed on attempt 3: rabbit is down`,
+    );
   });
 
   it('does nothing when there are no pending events', async () => {
