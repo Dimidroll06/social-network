@@ -3,6 +3,7 @@ import {
   changeIdentityRequestSchema,
   paginationQuerySchema,
   searchUsersQuerySchema,
+  updatePrivacyRequestSchema,
   updateProfileRequestSchema,
   userProfileSchema,
   usersContract,
@@ -27,13 +28,17 @@ const auth = {
 const profile = {
   bio: 'Backend and SRE',
   birthday: '1995-05-20',
+  canViewFollowLists: true,
+  canViewPosts: true,
   createdAt: timestamp,
   displayName: 'Alice',
   followersCount: 3,
   followingCount: 5,
   id: userId,
   isFollowing: false,
+  isPrivate: false,
   isSelf: true,
+  relationship: 'self',
   username: 'alice',
 };
 
@@ -120,6 +125,23 @@ describe('profile schemas', () => {
 
     expect(paginationQuerySchema.parse({})).toStrictEqual({ limit: 20 });
     expect(searchUsersQuerySchema.safeParse({ limit: 51, q: 'ali' }).success).toBe(false);
+  });
+
+  it('accepts a privacy update with one field', () => {
+    expect.hasAssertions();
+
+    expect(updatePrivacyRequestSchema.parse({ auth, birthdayVisibility: 'friends' })).toStrictEqual(
+      { auth, birthdayVisibility: 'friends' },
+    );
+  });
+
+  it('rejects an empty privacy update and an unknown audience', () => {
+    expect.hasAssertions();
+
+    expect(updatePrivacyRequestSchema.safeParse({ auth }).success).toBe(false);
+    expect(updatePrivacyRequestSchema.safeParse({ auth, bioVisibility: 'all' }).success).toBe(
+      false,
+    );
   });
 
   it('parses profile responses from the users service', () => {

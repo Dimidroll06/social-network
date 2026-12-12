@@ -12,6 +12,13 @@ const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
 const MAX_USERNAME_LENGTH = 64;
 const MAX_SEARCH_QUERY_LENGTH = 64;
+const MAX_SUMMARY_IDS = 100;
+
+export const AUDIENCES = ['everyone', 'friends', 'nobody'] as const;
+
+export const audienceSchema = z.enum(AUDIENCES);
+
+export type Audience = z.infer<typeof audienceSchema>;
 
 export const usernameParamSchema = z.string().trim().min(1).max(MAX_USERNAME_LENGTH);
 
@@ -26,24 +33,49 @@ export const searchUsersQuerySchema = z.strictObject({
   q: z.string().trim().min(1).max(MAX_SEARCH_QUERY_LENGTH),
 });
 
+export const profileRelationshipSchema = z.enum([
+  'self',
+  'friend',
+  'follower',
+  'following',
+  'none',
+]);
+
+export type ProfileRelationship = z.infer<typeof profileRelationshipSchema>;
+
+export const privacySettingsSchema = z.strictObject({
+  bioVisibility: audienceSchema,
+  birthdayVisibility: audienceSchema,
+  displayNameVisibility: audienceSchema,
+  followListsVisibility: audienceSchema,
+  isPrivate: z.boolean(),
+});
+
+export type PrivacySettings = z.infer<typeof privacySettingsSchema>;
+
 export const userSummarySchema = z.strictObject({
   displayName: z.string().min(1).max(50).nullable(),
   id: z.uuid(),
   isFollowing: z.boolean(),
+  isPrivate: z.boolean(),
   username: z.string().min(1).max(MAX_USERNAME_LENGTH),
 });
 
 export const userProfileSchema = userSummarySchema.extend({
   bio: z.string().max(160).nullable(),
   birthday: z.iso.date().nullable(),
+  canViewFollowLists: z.boolean(),
+  canViewPosts: z.boolean(),
   createdAt: z.iso.datetime(),
-  followersCount: z.number().int().nonnegative(),
-  followingCount: z.number().int().nonnegative(),
+  followersCount: z.number().int().nonnegative().nullable(),
+  followingCount: z.number().int().nonnegative().nullable(),
   isSelf: z.boolean(),
+  relationship: profileRelationshipSchema,
 });
 
 export const ownProfileSchema = userProfileSchema.extend({
   email: z.email(),
+  privacy: privacySettingsSchema,
 });
 
 export const followStateSchema = z.strictObject({
@@ -111,6 +143,41 @@ export const changeIdentityRequestSchema = z
   })
   .refine(hasIdentityField, { message: 'At least one identity field is required' });
 
+const privacyShape = {
+  bioVisibility: audienceSchema.optional(),
+  birthdayVisibility: audienceSchema.optional(),
+  displayNameVisibility: audienceSchema.optional(),
+  followListsVisibility: audienceSchema.optional(),
+  isPrivate: z.boolean().optional(),
+};
+
+function hasPrivacyField(input: {
+  bioVisibility?: string;
+  birthdayVisibility?: string;
+  displayNameVisibility?: string;
+  followListsVisibility?: string;
+  isPrivate?: boolean;
+}): boolean {
+  return (
+    input.bioVisibility !== undefined ||
+    input.birthdayVisibility !== undefined ||
+    input.displayNameVisibility !== undefined ||
+    input.followListsVisibility !== undefined ||
+    input.isPrivate !== undefined
+  );
+}
+
+export const updatePrivacyBodySchema = z
+  .strictObject(privacyShape)
+  .refine(hasPrivacyField, { message: 'At least one privacy field is required' });
+
+export const updatePrivacyRequestSchema = z
+  .strictObject({
+    auth: authContextSchema,
+    ...privacyShape,
+  })
+  .refine(hasPrivacyField, { message: 'At least one privacy field is required' });
+
 export const followUserRequestSchema = z.strictObject({
   auth: authContextSchema,
   username: z.string().trim().min(1).max(MAX_USERNAME_LENGTH),
@@ -130,6 +197,41 @@ export const searchUsersRequestSchema = z.strictObject({
   q: z.string().trim().min(1).max(MAX_SEARCH_QUERY_LENGTH),
 });
 
+export const userSummariesRequestSchema = z.strictObject({
+  ids: z.array(z.uuid()).min(1).max(MAX_SUMMARY_IDS),
+  viewerId: z.uuid(),
+});
+
+export const userSummariesResponseSchema = z.strictObject({
+  items: z.array(userSummarySchema),
+});
+
+export const feedSourcesRequestSchema = z.strictObject({
+  viewerId: z.uuid(),
+});
+
+export const feedSourcesResponseSchema = z.strictObject({
+  userIds: z.array(z.uuid()),
+});
+
+export const canViewContentRequestSchema = z.strictObject({
+  targetId: z.uuid(),
+  viewerId: z.uuid(),
+});
+
+export const canViewContentResponseSchema = z.strictObject({
+  allowed: z.boolean(),
+  relationship: profileRelationshipSchema,
+});
+
+export const reconcileCountersRequestSchema = z.strictObject({
+  auth: authContextSchema,
+});
+
+export const reconcileCountersResponseSchema = z.strictObject({
+  usersUpdated: z.number().int().nonnegative(),
+});
+
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
 export type SearchUsersQuery = z.infer<typeof searchUsersQuerySchema>;
 export type UserSummary = z.infer<typeof userSummarySchema>;
@@ -143,6 +245,16 @@ export type UpdateProfileBody = z.infer<typeof updateProfileBodySchema>;
 export type UpdateProfileRequest = z.infer<typeof updateProfileRequestSchema>;
 export type ChangeIdentityBody = z.infer<typeof changeIdentityBodySchema>;
 export type ChangeIdentityRequest = z.infer<typeof changeIdentityRequestSchema>;
+export type UpdatePrivacyBody = z.infer<typeof updatePrivacyBodySchema>;
+export type UpdatePrivacyRequest = z.infer<typeof updatePrivacyRequestSchema>;
 export type FollowUserRequest = z.infer<typeof followUserRequestSchema>;
 export type ListFollowersRequest = z.infer<typeof listFollowersRequestSchema>;
 export type SearchUsersRequest = z.infer<typeof searchUsersRequestSchema>;
+export type UserSummariesRequest = z.infer<typeof userSummariesRequestSchema>;
+export type UserSummariesResponse = z.infer<typeof userSummariesResponseSchema>;
+export type FeedSourcesRequest = z.infer<typeof feedSourcesRequestSchema>;
+export type FeedSourcesResponse = z.infer<typeof feedSourcesResponseSchema>;
+export type CanViewContentRequest = z.infer<typeof canViewContentRequestSchema>;
+export type CanViewContentResponse = z.infer<typeof canViewContentResponseSchema>;
+export type ReconcileCountersRequest = z.infer<typeof reconcileCountersRequestSchema>;
+export type ReconcileCountersResponse = z.infer<typeof reconcileCountersResponseSchema>;
