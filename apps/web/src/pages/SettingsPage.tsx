@@ -235,13 +235,10 @@ export function SettingsPage(): ReactElement {
   }
 
   return (
-    <div className="stack">
-      <div className="page-heading">
-        <div>
-          <h1>Настройки</h1>
-          <p className="muted">Профиль, приватность и данные входа.</p>
-        </div>
-      </div>
+    <div className="page">
+      <header className="timeline-header">
+        <h1>Настройки</h1>
+      </header>
 
       <section className="card">
         <h2>Профиль</h2>

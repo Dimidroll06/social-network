@@ -37,9 +37,9 @@ export function RegisterPage(): ReactElement {
       <div className="auth-card">
         <div className="auth-brand">
           <span className="brand-mark" aria-hidden="true">
-            С
+            IHC
           </span>
-          <h1>Регистрация</h1>
+          <h1>Регистрация в IHC</h1>
           <p className="muted">Создайте аккаунт, чтобы публиковать посты и подписываться.</p>
         </div>
 

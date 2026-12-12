@@ -49,9 +49,9 @@ export function LoginPage(): ReactElement {
       <div className="auth-card">
         <div className="auth-brand">
           <span className="brand-mark" aria-hidden="true">
-            С
+            IHC
           </span>
-          <h1>Вход</h1>
+          <h1>Вход в IHC</h1>
           <p className="muted">Войдите, чтобы читать ленту и общаться.</p>
         </div>
 

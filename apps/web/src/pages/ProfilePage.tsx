@@ -259,8 +259,12 @@ function ProfileView({ username }: ProfileViewProps): ReactElement {
     profile.canViewFollowLists && followersCount !== null && followingCount !== null;
 
   return (
-    <div className="stack">
-      <section className="card profile-card">
+    <div className="page">
+      <header className="timeline-header">
+        <h1>Профиль</h1>
+      </header>
+
+      <section className="profile-card">
         <span className="avatar avatar-xl" aria-hidden="true">
           {initials(displayName, profile.username)}
         </span>
@@ -334,7 +338,7 @@ function ProfileView({ username }: ProfileViewProps): ReactElement {
         </p>
       )}
 
-      <section className="stack">
+      <section className="profile-posts">
         <div className="section-heading">
           <h2>Публикации</h2>
         </div>
@@ -388,16 +392,18 @@ function ProfileView({ username }: ProfileViewProps): ReactElement {
             )}
 
             {nextCursor !== null && !isPostsLoading && (
-              <button
-                className="button button-secondary"
-                disabled={isPostsLoadingMore}
-                onClick={() => {
-                  void handleLoadMorePosts();
-                }}
-                type="button"
-              >
-                {isPostsLoadingMore ? 'Загружаем…' : 'Показать ещё'}
-              </button>
+              <div className="load-more">
+                <button
+                  className="button button-secondary"
+                  disabled={isPostsLoadingMore}
+                  onClick={() => {
+                    void handleLoadMorePosts();
+                  }}
+                  type="button"
+                >
+                  {isPostsLoadingMore ? 'Загружаем…' : 'Показать ещё'}
+                </button>
+              </div>
             )}
           </>
         )}

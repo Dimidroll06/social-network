@@ -100,13 +100,10 @@ export function FeedPage(): ReactElement {
   }
 
   return (
-    <div className="stack">
-      <div className="page-heading">
-        <div>
-          <h1>Лента</h1>
-          <p className="muted">Посты вас и тех, на кого вы подписаны.</p>
-        </div>
-      </div>
+    <div className="page">
+      <header className="timeline-header">
+        <h1>Лента</h1>
+      </header>
 
       <Composer onCreated={loadFirstPage} />
 
@@ -151,16 +148,18 @@ export function FeedPage(): ReactElement {
       )}
 
       {nextCursor !== null && !isLoading && (
-        <button
-          className="button button-secondary"
-          disabled={isLoadingMore}
-          onClick={() => {
-            void handleLoadMore();
-          }}
-          type="button"
-        >
-          {isLoadingMore ? 'Загружаем…' : 'Показать ещё'}
-        </button>
+        <div className="load-more">
+          <button
+            className="button button-secondary"
+            disabled={isLoadingMore}
+            onClick={() => {
+              void handleLoadMore();
+            }}
+            type="button"
+          >
+            {isLoadingMore ? 'Загружаем…' : 'Показать ещё'}
+          </button>
+        </div>
       )}
     </div>
   );

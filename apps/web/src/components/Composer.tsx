@@ -1,6 +1,8 @@
 import { useState, type SyntheticEvent, type ReactElement } from 'react';
 import { createPost } from '../api/client';
 import { getErrorMessage } from '../api/errors';
+import { useAuth } from '../auth/use-auth';
+import { initials } from '../lib/format';
 import { ErrorBanner } from './ErrorBanner';
 
 const MAX_POST_LENGTH = 500;
@@ -10,6 +12,7 @@ interface ComposerProps {
 }
 
 export function Composer({ onCreated }: ComposerProps): ReactElement {
+  const { user } = useAuth();
   const [text, setText] = useState<string>('');
   const [isSending, setIsSending] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,36 +49,42 @@ export function Composer({ onCreated }: ComposerProps): ReactElement {
         void handleSubmit(event);
       }}
     >
-      <label className="sr-only" htmlFor="composer-text">
-        Новый пост
-      </label>
-      <textarea
-        id="composer-text"
-        className="composer-input"
-        maxLength={MAX_POST_LENGTH}
-        placeholder="Что нового?"
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value);
-        }}
-      />
+      <span className="avatar" aria-hidden="true">
+        {initials(null, user?.username ?? '')}
+      </span>
 
-      {error !== null && (
-        <ErrorBanner
-          message={error}
-          onDismiss={() => {
-            setError(null);
+      <div className="composer-body">
+        <label className="sr-only" htmlFor="composer-text">
+          Новый пост
+        </label>
+        <textarea
+          id="composer-text"
+          className="composer-input"
+          maxLength={MAX_POST_LENGTH}
+          placeholder="Что нового?"
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
           }}
         />
-      )}
 
-      <div className="composer-footer">
-        <span className={isTooLong ? 'counter counter-danger' : 'counter'}>
-          {String(text.length)} / {String(MAX_POST_LENGTH)}
-        </span>
-        <button className="button" disabled={isDisabled} type="submit">
-          {isSending ? 'Публикуем…' : 'Опубликовать'}
-        </button>
+        {error !== null && (
+          <ErrorBanner
+            message={error}
+            onDismiss={() => {
+              setError(null);
+            }}
+          />
+        )}
+
+        <div className="composer-footer">
+          <span className={isTooLong ? 'counter counter-danger' : 'counter'}>
+            {String(text.length)} / {String(MAX_POST_LENGTH)}
+          </span>
+          <button className="button" disabled={isDisabled} type="submit">
+            {isSending ? 'Публикуем…' : 'Опубликовать'}
+          </button>
+        </div>
       </div>
     </form>
   );

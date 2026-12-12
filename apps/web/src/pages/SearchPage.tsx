@@ -64,13 +64,10 @@ export function SearchPage(): ReactElement {
   }
 
   return (
-    <div className="stack">
-      <div className="page-heading">
-        <div>
-          <h1>Поиск людей</h1>
-          <p className="muted">Найдите пользователей по имени или username.</p>
-        </div>
-      </div>
+    <div className="page">
+      <header className="timeline-header">
+        <h1>Поиск</h1>
+      </header>
 
       <form
         className="search-form"
@@ -130,16 +127,18 @@ export function SearchPage(): ReactElement {
       )}
 
       {nextCursor !== null && !isLoading && (
-        <button
-          className="button button-secondary"
-          disabled={isLoadingMore}
-          onClick={() => {
-            void runSearch(submittedQuery, nextCursor);
-          }}
-          type="button"
-        >
-          {isLoadingMore ? 'Загружаем…' : 'Показать ещё'}
-        </button>
+        <div className="load-more">
+          <button
+            className="button button-secondary"
+            disabled={isLoadingMore}
+            onClick={() => {
+              void runSearch(submittedQuery, nextCursor);
+            }}
+            type="button"
+          >
+            {isLoadingMore ? 'Загружаем…' : 'Показать ещё'}
+          </button>
+        </div>
       )}
     </div>
   );

@@ -107,7 +107,7 @@ export function FollowLists({
   }
 
   return (
-    <section className="card follow-lists">
+    <section className="follow-lists">
       <div className="tabs" role="tablist" aria-label="Списки подписок">
         <button
           aria-selected={tab === 'followers'}
@@ -155,16 +155,18 @@ export function FollowLists({
       )}
 
       {nextCursor !== null && !isLoading && (
-        <button
-          className="button button-secondary"
-          disabled={isLoadingMore}
-          onClick={() => {
-            void handleLoadMore();
-          }}
-          type="button"
-        >
-          {isLoadingMore ? 'Загружаем…' : 'Показать ещё'}
-        </button>
+        <div className="load-more">
+          <button
+            className="button button-secondary"
+            disabled={isLoadingMore}
+            onClick={() => {
+              void handleLoadMore();
+            }}
+            type="button"
+          >
+            {isLoadingMore ? 'Загружаем…' : 'Показать ещё'}
+          </button>
+        </div>
       )}
     </section>
   );

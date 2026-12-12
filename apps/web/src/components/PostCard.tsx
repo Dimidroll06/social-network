@@ -15,6 +15,14 @@ interface PostCardProps {
   post: PostView;
 }
 
+function HeartIcon(): ReactElement {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M12 20.5 4.2 13a4.6 4.6 0 0 1 6.5-6.5l1.3 1.3 1.3-1.3A4.6 4.6 0 0 1 19.8 13Z" />
+    </svg>
+  );
+}
+
 export function PostCard({
   currentUserId,
   onDeleted,
@@ -95,116 +103,124 @@ export function PostCard({
 
   return (
     <article className="post-card">
-      <header className="post-header">
-        <Link className="post-author" to={`/profile/${post.author.username}`}>
-          <span className="avatar" aria-hidden="true">
-            {initials(post.author.displayName, post.author.username)}
-          </span>
-          <span className="post-author-text">
+      <Link
+        className="post-avatar"
+        to={`/profile/${post.author.username}`}
+        aria-label={`Профиль @${post.author.username}`}
+      >
+        <span className="avatar" aria-hidden="true">
+          {initials(post.author.displayName, post.author.username)}
+        </span>
+      </Link>
+
+      <div className="post-body">
+        <header className="post-header">
+          <Link className="post-author" to={`/profile/${post.author.username}`}>
             <span className="post-author-name">
               {post.author.displayName ?? `@${post.author.username}`}
             </span>
-            <span className="muted">
-              @{post.author.username} ·{' '}
-              <time dateTime={post.createdAt}>{formatDateTime(post.createdAt)}</time>
-              {wasEdited && ' · изменён'}
-            </span>
-          </span>
-        </Link>
+            <span className="post-author-handle">@{post.author.username}</span>
+            <time className="post-author-time" dateTime={post.createdAt}>
+              · {formatDateTime(post.createdAt)}
+            </time>
+            {wasEdited && <span className="post-author-time">· изменён</span>}
+          </Link>
 
-        {isOwn && !isEditing && (
-          <div className="post-actions">
-            <button
-              className="button button-ghost button-sm"
-              onClick={() => {
-                setEditText(post.text);
-                setIsEditing(true);
-              }}
-              type="button"
-            >
-              Изменить
-            </button>
-            <button
-              className="button button-ghost button-sm button-danger"
-              disabled={isDeleting}
-              onClick={() => {
-                void handleDelete();
-              }}
-              type="button"
-            >
-              {isDeleting ? 'Удаляем…' : 'Удалить'}
-            </button>
-          </div>
-        )}
-      </header>
-
-      {isEditing ? (
-        <div className="post-edit">
-          <textarea
-            className="composer-input"
-            maxLength={MAX_POST_LENGTH}
-            value={editText}
-            onChange={(event) => {
-              setEditText(event.target.value);
-            }}
-          />
-          <div className="composer-footer">
-            <span className="counter">
-              {String(editText.length)} / {String(MAX_POST_LENGTH)}
-            </span>
-            <div className="inline-actions">
+          {isOwn && !isEditing && (
+            <div className="post-actions">
               <button
-                className="button button-secondary button-sm"
-                disabled={isSaving}
+                className="button button-ghost button-sm"
                 onClick={() => {
-                  setIsEditing(false);
+                  setEditText(post.text);
+                  setIsEditing(true);
                 }}
                 type="button"
               >
-                Отмена
+                Изменить
               </button>
               <button
-                className="button button-sm"
-                disabled={!canSave}
+                className="button button-ghost button-sm button-danger"
+                disabled={isDeleting}
                 onClick={() => {
-                  void handleSave();
+                  void handleDelete();
                 }}
                 type="button"
               >
-                {isSaving ? 'Сохраняем…' : 'Сохранить'}
+                {isDeleting ? 'Удаляем…' : 'Удалить'}
               </button>
             </div>
+          )}
+        </header>
+
+        {isEditing ? (
+          <div className="post-edit">
+            <textarea
+              className="composer-input"
+              maxLength={MAX_POST_LENGTH}
+              value={editText}
+              onChange={(event) => {
+                setEditText(event.target.value);
+              }}
+            />
+            <div className="composer-footer">
+              <span className="counter">
+                {String(editText.length)} / {String(MAX_POST_LENGTH)}
+              </span>
+              <div className="inline-actions">
+                <button
+                  className="button button-secondary button-sm"
+                  disabled={isSaving}
+                  onClick={() => {
+                    setIsEditing(false);
+                  }}
+                  type="button"
+                >
+                  Отмена
+                </button>
+                <button
+                  className="button button-sm"
+                  disabled={!canSave}
+                  onClick={() => {
+                    void handleSave();
+                  }}
+                  type="button"
+                >
+                  {isSaving ? 'Сохраняем…' : 'Сохранить'}
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      ) : (
-        <p className="post-text">{post.text}</p>
-      )}
+        ) : (
+          <p className="post-text">{post.text}</p>
+        )}
 
-      {error !== null && (
-        <ErrorBanner
-          message={error}
-          onDismiss={() => {
-            setError(null);
-          }}
-        />
-      )}
-
-      {!isEditing && (
-        <footer className="post-footer">
-          <button
-            aria-pressed={post.likedByMe}
-            className={post.likedByMe ? 'like-button is-liked' : 'like-button'}
-            disabled={isLiking}
-            onClick={() => {
-              void handleLike();
+        {error !== null && (
+          <ErrorBanner
+            message={error}
+            onDismiss={() => {
+              setError(null);
             }}
-            type="button"
-          >
-            <span>Нравится</span>
-            <span className="like-count">{String(post.likeCount)}</span>
-          </button>
-        </footer>
-      )}
+          />
+        )}
+
+        {!isEditing && (
+          <footer className="post-footer">
+            <button
+              aria-label={post.likedByMe ? 'Убрать отметку «нравится»' : 'Нравится'}
+              aria-pressed={post.likedByMe}
+              className={post.likedByMe ? 'like-button is-liked' : 'like-button'}
+              disabled={isLiking}
+              onClick={() => {
+                void handleLike();
+              }}
+              type="button"
+            >
+              <HeartIcon />
+              <span className="like-count">{String(post.likeCount)}</span>
+            </button>
+          </footer>
+        )}
+      </div>
     </article>
   );
 }

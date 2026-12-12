@@ -30,13 +30,10 @@ export function AdminPage(): ReactElement {
   }
 
   return (
-    <div className="stack">
-      <div className="page-heading">
-        <div>
-          <h1>Администрирование</h1>
-          <p className="muted">Роли, права и журнал изменений.</p>
-        </div>
-      </div>
+    <div className="page">
+      <header className="timeline-header">
+        <h1>Администрирование</h1>
+      </header>
 
       <RolesPanel />
       <UserRolesPanel />
