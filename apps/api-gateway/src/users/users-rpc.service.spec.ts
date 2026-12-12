@@ -65,4 +65,21 @@ describe('UsersRpcService', () => {
       username: 'alice',
     });
   });
+
+  it('requests user summaries with the viewer id', async () => {
+    expect.hasAssertions();
+
+    const send = jest.fn(() => of({ data: { items: [] }, ok: true }));
+    const service = createService(send);
+
+    await service.summaries({
+      ids: ['019a8f5c-0000-7000-8000-000000000010'],
+      viewerId: '019a8f5c-0000-7000-8000-000000000003',
+    });
+
+    expect(send).toHaveBeenCalledWith(UsersPatterns.Summaries, {
+      ids: ['019a8f5c-0000-7000-8000-000000000010'],
+      viewerId: '019a8f5c-0000-7000-8000-000000000003',
+    });
+  });
 });

@@ -35,6 +35,7 @@ function createController(): {
     me: jest.fn(),
     search: jest.fn(),
     unfollow: jest.fn(),
+    updatePrivacy: jest.fn(),
     updateProfile: jest.fn(),
   } as unknown as jest.Mocked<UsersRpcService>;
 
@@ -74,6 +75,20 @@ describe('UsersController', () => {
       auth,
       bio: 'Backend',
       displayName: 'Alice',
+    });
+  });
+
+  it('passes privacy fields to the privacy update call', async () => {
+    expect.hasAssertions();
+
+    const { controller, rpc } = createController();
+
+    await controller.updatePrivacy(claims, { bioVisibility: 'friends', isPrivate: true });
+
+    expect(rpc.updatePrivacy).toHaveBeenCalledWith({
+      auth,
+      bioVisibility: 'friends',
+      isPrivate: true,
     });
   });
 

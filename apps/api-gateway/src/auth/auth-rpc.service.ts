@@ -1,50 +1,35 @@
-/* eslint-disable eslint/init-declarations */
-import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { ClientProxy } from '@nestjs/microservices';
 import {
   AUTH_SERVICE,
   AuthPatterns,
   type AuthSession,
   type LogoutRequest,
+  QUEUES,
   type RefreshRequest,
-  type RpcResult,
   type SuccessResponse,
 } from '@social-network/contracts';
-import { firstValueFrom, timeout } from 'rxjs';
-import { toHttpException } from '../common/rpc-error.mapper';
+import { ResilientRpcClient } from '@social-network/rpc';
+import { callRpc } from '../common/rpc-call';
 
 const RPC_TIMEOUT_MS = 5000;
 
 @Injectable()
 export class AuthRpcService {
-  constructor(@Inject(AUTH_SERVICE) private readonly auth: ClientProxy) {}
+  private readonly rpc: ResilientRpcClient;
+
+  constructor(@Inject(AUTH_SERVICE) client: ClientProxy) {
+    this.rpc = new ResilientRpcClient(client, {
+      serviceName: QUEUES.auth,
+      timeoutMs: RPC_TIMEOUT_MS,
+    });
+  }
 
   refresh(input: RefreshRequest): Promise<AuthSession> {
-    return this.call<AuthSession>(AuthPatterns.Refresh, input);
+    return callRpc<AuthSession>(this.rpc, QUEUES.auth, AuthPatterns.Refresh, input);
   }
 
   logout(input: LogoutRequest): Promise<SuccessResponse> {
-    return this.call<SuccessResponse>(AuthPatterns.Logout, input);
-  }
-
-  private async call<TResult>(pattern: string, input: unknown): Promise<TResult> {
-    let result: RpcResult<TResult>;
-
-    try {
-      result = await firstValueFrom(
-        this.auth.send<RpcResult<TResult>>(pattern, input).pipe(timeout(RPC_TIMEOUT_MS)),
-      );
-    } catch {
-      throw new ServiceUnavailableException({
-        code: 'service_unavailable',
-        message: 'auth-service is unavailable',
-      });
-    }
-
-    if (!result.ok) {
-      throw toHttpException(result.error);
-    }
-
-    return result.data;
+    return callRpc<SuccessResponse>(this.rpc, QUEUES.auth, AuthPatterns.Logout, input);
   }
 }

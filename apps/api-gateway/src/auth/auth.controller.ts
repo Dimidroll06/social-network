@@ -1,4 +1,6 @@
+/* eslint-disable import/max-dependencies */
 import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { toAuthPrincipal } from '@social-network/auth';
 import {
   type AccessTokenClaims,
@@ -16,6 +18,7 @@ import {
   type RegisterRequest,
   registerRequestSchema,
 } from '@social-network/contracts';
+import { authRateLimit, authRateLimitTtl } from '../config/auth-rate-limit';
 import { AuthRpcService } from './auth-rpc.service';
 import { CurrentUser } from './current-user.decorator';
 import { Public } from './public.decorator';
@@ -33,6 +36,7 @@ export class AuthController {
 
   @Public()
   @Post('register')
+  @Throttle({ default: { limit: authRateLimit, ttl: authRateLimitTtl } })
   register(@Body({ schema: registerRequestSchema }) body: RegisterRequest): Promise<AuthSession> {
     return this.users.register(body);
   }
@@ -40,6 +44,7 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: authRateLimit, ttl: authRateLimitTtl } })
   login(@Body({ schema: loginRequestSchema }) body: LoginRequest): Promise<AuthSession> {
     return this.users.login(body);
   }
@@ -47,6 +52,7 @@ export class AuthController {
   @Public()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: authRateLimit, ttl: authRateLimitTtl } })
   refresh(@Body({ schema: refreshRequestSchema }) body: RefreshRequest): Promise<AuthSession> {
     return this.auth.refresh(body);
   }

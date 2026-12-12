@@ -99,4 +99,22 @@ describe('ApiExceptionFilter', () => {
       }),
     );
   });
+
+  it('maps HTTP 429 to too_many_requests', () => {
+    expect.hasAssertions();
+
+    const { host, response } = createHost();
+    const exception = new HttpException('ThrottlerException: Too Many Requests', 429);
+
+    filter.catch(exception, host);
+
+    expect(response.status).toHaveBeenCalledWith(429);
+    expect(response.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: 'too_many_requests',
+        message: 'ThrottlerException: Too Many Requests',
+        statusCode: 429,
+      }),
+    );
+  });
 });
