@@ -2,7 +2,9 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { PERMISSIONS } from '@social-network/contracts';
 import { ErrorBanner } from './ErrorBanner';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { useAuth } from '../auth/use-auth';
+import { useI18n } from '../i18n/use-i18n';
 import { getErrorMessage } from '../api/errors';
 import { initials } from '../lib/format';
 
@@ -81,6 +83,7 @@ function NavItem({ children, end = false, icon, label, to }: NavItemProps): Reac
 
 export function AppShell(): ReactElement {
   const { identity, logout, user } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -114,29 +117,37 @@ export function AppShell(): ReactElement {
           <span className="brand-text">IHC</span>
         </Link>
 
-        <nav className="main-nav" aria-label="Основная навигация">
-          <NavItem end icon={<HomeIcon />} label="Лента" to="/">
-            Лента
+        <nav className="main-nav" aria-label={t('nav.main')}>
+          <NavItem end icon={<HomeIcon />} label={t('nav.feed')} to="/">
+            {t('nav.feed')}
           </NavItem>
-          <NavItem icon={<SearchIcon />} label="Поиск" to="/search">
-            Поиск
+          <NavItem icon={<SearchIcon />} label={t('nav.search')} to="/search">
+            {t('nav.search')}
           </NavItem>
           {user !== null && (
-            <NavItem icon={<ProfileIcon />} label="Профиль" to={`/profile/${user.username}`}>
-              Профиль
+            <NavItem
+              icon={<ProfileIcon />}
+              label={t('nav.profile')}
+              to={`/profile/${user.username}`}
+            >
+              {t('nav.profile')}
             </NavItem>
           )}
-          <NavItem icon={<SettingsIcon />} label="Настройки" to="/settings">
-            Настройки
+          <NavItem icon={<SettingsIcon />} label={t('nav.settings')} to="/settings">
+            {t('nav.settings')}
           </NavItem>
           {canManageAdmin && (
-            <NavItem icon={<AdminIcon />} label="Админ" to="/admin">
-              Админ
+            <NavItem icon={<AdminIcon />} label={t('nav.admin')} to="/admin">
+              {t('nav.admin')}
             </NavItem>
           )}
         </nav>
 
         <div className="sidebar-spacer" />
+
+        <div className="sidebar-lang">
+          <LanguageSwitcher />
+        </div>
 
         {error !== null && (
           <div className="sidebar-error">
@@ -157,14 +168,14 @@ export function AppShell(): ReactElement {
               </span>
               <span className="sidebar-user-text">
                 <span className="sidebar-user-name">@{user.username}</span>
-                <span className="sidebar-user-handle">Мой профиль</span>
+                <span className="sidebar-user-handle">{t('nav.myProfile')}</span>
               </span>
             </Link>
             <button
-              aria-label="Выйти"
+              aria-label={t('nav.logout')}
               className="icon-button"
               disabled={isLoggingOut}
-              title="Выйти"
+              title={t('nav.logout')}
               onClick={() => {
                 void handleLogout();
               }}

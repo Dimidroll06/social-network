@@ -1,11 +1,6 @@
 import type { ReactElement } from 'react';
 import type { Audience } from '@social-network/contracts';
-
-const AUDIENCE_LABELS: Record<Audience, string> = {
-  everyone: 'Всем',
-  friends: 'Друзьям',
-  nobody: 'Никому',
-};
+import { useI18n } from '../i18n/use-i18n';
 
 interface AudienceSelectProps {
   id: string;
@@ -19,6 +14,8 @@ function isAudience(value: string): value is Audience {
 }
 
 export function AudienceSelect({ id, label, onChange, value }: AudienceSelectProps): ReactElement {
+  const { t } = useI18n();
+
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
@@ -33,9 +30,9 @@ export function AudienceSelect({ id, label, onChange, value }: AudienceSelectPro
           }
         }}
       >
-        <option value="everyone">{AUDIENCE_LABELS.everyone}</option>
-        <option value="friends">{AUDIENCE_LABELS.friends}</option>
-        <option value="nobody">{AUDIENCE_LABELS.nobody}</option>
+        <option value="everyone">{t('audience.everyone')}</option>
+        <option value="friends">{t('audience.friends')}</option>
+        <option value="nobody">{t('audience.nobody')}</option>
       </select>
     </div>
   );

@@ -4,8 +4,10 @@ import { getUserRoles, listRoles, setUserRoles } from '../../api/client';
 import { getErrorMessage } from '../../api/errors';
 import { ErrorBanner } from '../ErrorBanner';
 import { Loading } from '../Loading';
+import { useI18n } from '../../i18n/use-i18n';
 
 export function UserRolesPanel(): ReactElement {
+  const { t } = useI18n();
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [isLoadingRoles, setIsLoadingRoles] = useState<boolean>(true);
   const [rolesError, setRolesError] = useState<string | null>(null);
@@ -89,7 +91,7 @@ export function UserRolesPanel(): ReactElement {
 
     try {
       await setUserRoles(loadedUserId, selected);
-      setNotice('Роли пользователя сохранены.');
+      setNotice(t('admin.rolesSaved'));
     } catch (caught) {
       setActionError(getErrorMessage(caught));
     } finally {
@@ -106,7 +108,7 @@ export function UserRolesPanel(): ReactElement {
   return (
     <section className="card stack">
       <div className="section-heading">
-        <h2>Роли пользователя</h2>
+        <h2>{t('admin.userRoles')}</h2>
       </div>
 
       <form
@@ -116,18 +118,18 @@ export function UserRolesPanel(): ReactElement {
         }}
       >
         <label className="sr-only" htmlFor="admin-user-id">
-          ID пользователя
+          {t('admin.userIdLabel')}
         </label>
         <input
           id="admin-user-id"
-          placeholder="UUID пользователя"
+          placeholder={t('admin.userIdPlaceholder')}
           value={userId}
           onChange={(event) => {
             setUserId(event.target.value);
           }}
         />
         <button className="button" disabled={isLoadingUser} type="submit">
-          {isLoadingUser ? 'Загружаем…' : 'Загрузить'}
+          {isLoadingUser ? t('common.loadingMore') : t('admin.load')}
         </button>
       </form>
 
@@ -150,12 +152,12 @@ export function UserRolesPanel(): ReactElement {
       {notice !== null && <p className="notice">{notice}</p>}
 
       {isLoadingRoles ? (
-        <Loading label="Загружаем роли…" />
+        <Loading label={t('admin.loadingRoles')} />
       ) : loadedUserId === null ? (
-        <p className="muted">Введите UUID пользователя, чтобы увидеть и изменить его роли.</p>
+        <p className="muted">{t('admin.userRolesHint')}</p>
       ) : (
         <>
-          <p className="muted">Пользователь: {loadedUserId}</p>
+          <p className="muted">{t('admin.userLabel', { id: loadedUserId })}</p>
           <div className="permission-grid">
             {codes.map((code) => {
               const role = roles.find((item) => item.code === code);
@@ -185,7 +187,7 @@ export function UserRolesPanel(): ReactElement {
             }}
             type="button"
           >
-            {isSaving ? 'Сохраняем…' : 'Сохранить роли'}
+            {isSaving ? t('common.saving') : t('admin.saveRoles')}
           </button>
         </>
       )}

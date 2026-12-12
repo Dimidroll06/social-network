@@ -8,6 +8,7 @@ import type {
 import { changeIdentity, getOwnProfile, updateOwnProfile, updatePrivacy } from '../api/client';
 import { getErrorMessage } from '../api/errors';
 import { useAuth } from '../auth/use-auth';
+import { useI18n } from '../i18n/use-i18n';
 import { AudienceSelect } from '../components/AudienceSelect';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { Loading } from '../components/Loading';
@@ -23,6 +24,7 @@ const DEFAULT_PRIVACY: PrivacySettings = {
 
 export function SettingsPage(): ReactElement {
   const { applySession } = useAuth();
+  const { locale, setLocale, t } = useI18n();
   const [profile, setProfile] = useState<OwnProfile | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -125,7 +127,7 @@ export function SettingsPage(): ReactElement {
       setDisplayName(updated.displayName ?? '');
       setBio(updated.bio ?? '');
       setBirthday(updated.birthday ?? '');
-      setProfileNotice('Профиль сохранён.');
+      setProfileNotice(t('settings.profileSaved'));
     } catch (caught) {
       setProfileError(getErrorMessage(caught));
     } finally {
@@ -149,7 +151,7 @@ export function SettingsPage(): ReactElement {
 
       setProfile(updated);
       setPrivacy(updated.privacy);
-      setPrivacyNotice('Настройки приватности сохранены.');
+      setPrivacyNotice(t('settings.privacySaved'));
     } catch (caught) {
       setPrivacyError(getErrorMessage(caught));
     } finally {
@@ -177,7 +179,7 @@ export function SettingsPage(): ReactElement {
     }
 
     if (body.username === undefined && body.email === undefined) {
-      setIdentityError('Укажите новый username или email.');
+      setIdentityError(t('settings.identityMissing'));
       return;
     }
 
@@ -198,7 +200,7 @@ export function SettingsPage(): ReactElement {
       setCurrentPassword('');
       setIdentityUsername('');
       setIdentityEmail('');
-      setIdentityNotice('Данные входа обновлены.');
+      setIdentityNotice(t('settings.identitySaved'));
     } catch (caught) {
       setIdentityError(getErrorMessage(caught));
     } finally {
@@ -207,14 +209,14 @@ export function SettingsPage(): ReactElement {
   }
 
   if (isLoading) {
-    return <Loading label="Загружаем настройки…" />;
+    return <Loading label={t('settings.loading')} />;
   }
 
   if (loadError !== null) {
     return (
       <EmptyState
         text={loadError}
-        title="Не удалось загрузить настройки"
+        title={t('settings.loadError')}
         action={
           <button
             className="button button-secondary"
@@ -223,7 +225,7 @@ export function SettingsPage(): ReactElement {
             }}
             type="button"
           >
-            Повторить
+            {t('common.retry')}
           </button>
         }
       />
@@ -237,11 +239,29 @@ export function SettingsPage(): ReactElement {
   return (
     <div className="page">
       <header className="timeline-header">
-        <h1>Настройки</h1>
+        <h1>{t('settings.title')}</h1>
       </header>
 
       <section className="card">
-        <h2>Профиль</h2>
+        <h2>{t('settings.language')}</h2>
+        <div className="field">
+          <label htmlFor="settings-language">{t('common.language')}</label>
+          <select
+            id="settings-language"
+            value={locale}
+            onChange={(event) => {
+              setLocale(event.target.value === 'en' ? 'en' : 'ru');
+            }}
+          >
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+          </select>
+          <span className="field-hint">{t('common.languageHint')}</span>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>{t('settings.profile')}</h2>
         <form
           className="form"
           onSubmit={(event) => {
@@ -249,7 +269,7 @@ export function SettingsPage(): ReactElement {
           }}
         >
           <div className="field">
-            <label htmlFor="settings-display-name">Отображаемое имя</label>
+            <label htmlFor="settings-display-name">{t('settings.displayName')}</label>
             <input
               id="settings-display-name"
               maxLength={50}
@@ -258,11 +278,11 @@ export function SettingsPage(): ReactElement {
                 setDisplayName(event.target.value);
               }}
             />
-            <span className="field-hint">Пустое поле скрывает имя в профиле.</span>
+            <span className="field-hint">{t('settings.displayNameHint')}</span>
           </div>
 
           <div className="field">
-            <label htmlFor="settings-bio">О себе</label>
+            <label htmlFor="settings-bio">{t('settings.bio')}</label>
             <textarea
               id="settings-bio"
               maxLength={160}
@@ -272,11 +292,11 @@ export function SettingsPage(): ReactElement {
                 setBio(event.target.value);
               }}
             />
-            <span className="field-hint">До 160 символов.</span>
+            <span className="field-hint">{t('settings.bioHint')}</span>
           </div>
 
           <div className="field">
-            <label htmlFor="settings-birthday">День рождения</label>
+            <label htmlFor="settings-birthday">{t('settings.birthday')}</label>
             <input
               id="settings-birthday"
               type="date"
@@ -298,13 +318,13 @@ export function SettingsPage(): ReactElement {
           {profileNotice !== null && <p className="notice">{profileNotice}</p>}
 
           <button className="button" disabled={isSavingProfile} type="submit">
-            {isSavingProfile ? 'Сохраняем…' : 'Сохранить профиль'}
+            {isSavingProfile ? t('common.saving') : t('settings.saveProfile')}
           </button>
         </form>
       </section>
 
       <section className="card">
-        <h2>Приватность</h2>
+        <h2>{t('settings.privacy')}</h2>
         <form
           className="form"
           onSubmit={(event) => {
@@ -313,7 +333,7 @@ export function SettingsPage(): ReactElement {
         >
           <AudienceSelect
             id="privacy-display-name"
-            label="Кто видит отображаемое имя"
+            label={t('settings.privacyDisplayName')}
             value={privacy.displayNameVisibility}
             onChange={(value) => {
               setPrivacy({ ...privacy, displayNameVisibility: value });
@@ -321,7 +341,7 @@ export function SettingsPage(): ReactElement {
           />
           <AudienceSelect
             id="privacy-bio"
-            label="Кто видит «О себе»"
+            label={t('settings.privacyBio')}
             value={privacy.bioVisibility}
             onChange={(value) => {
               setPrivacy({ ...privacy, bioVisibility: value });
@@ -329,7 +349,7 @@ export function SettingsPage(): ReactElement {
           />
           <AudienceSelect
             id="privacy-birthday"
-            label="Кто видит день рождения"
+            label={t('settings.privacyBirthday')}
             value={privacy.birthdayVisibility}
             onChange={(value) => {
               setPrivacy({ ...privacy, birthdayVisibility: value });
@@ -337,7 +357,7 @@ export function SettingsPage(): ReactElement {
           />
           <AudienceSelect
             id="privacy-follow-lists"
-            label="Кто видит списки подписчиков и подписок"
+            label={t('settings.privacyFollowLists')}
             value={privacy.followListsVisibility}
             onChange={(value) => {
               setPrivacy({ ...privacy, followListsVisibility: value });
@@ -346,10 +366,8 @@ export function SettingsPage(): ReactElement {
 
           <label className="switch-row" htmlFor="privacy-private">
             <span className="switch-text">
-              <strong>Закрытый аккаунт</strong>
-              <span className="muted">
-                Публикации видят только друзья. Подписка при этом остаётся открытой.
-              </span>
+              <strong>{t('settings.privateAccount')}</strong>
+              <span className="muted">{t('settings.privateAccountHint')}</span>
             </span>
             <input
               checked={privacy.isPrivate}
@@ -372,16 +390,14 @@ export function SettingsPage(): ReactElement {
           {privacyNotice !== null && <p className="notice">{privacyNotice}</p>}
 
           <button className="button" disabled={isSavingPrivacy} type="submit">
-            {isSavingPrivacy ? 'Сохраняем…' : 'Сохранить приватность'}
+            {isSavingPrivacy ? t('common.saving') : t('settings.savePrivacy')}
           </button>
         </form>
       </section>
 
       <section className="card">
-        <h2>Данные входа</h2>
-        <p className="muted">
-          Текущий email: {profile.email}. Смена username освобождает старое имя.
-        </p>
+        <h2>{t('settings.identity')}</h2>
+        <p className="muted">{t('settings.identityHint', { email: profile.email })}</p>
         <form
           className="form"
           onSubmit={(event) => {
@@ -389,7 +405,7 @@ export function SettingsPage(): ReactElement {
           }}
         >
           <div className="field">
-            <label htmlFor="identity-username">Новый username</label>
+            <label htmlFor="identity-username">{t('settings.newUsername')}</label>
             <input
               id="identity-username"
               maxLength={32}
@@ -403,7 +419,7 @@ export function SettingsPage(): ReactElement {
           </div>
 
           <div className="field">
-            <label htmlFor="identity-email">Новый email</label>
+            <label htmlFor="identity-email">{t('settings.newEmail')}</label>
             <input
               id="identity-email"
               placeholder={profile.email}
@@ -416,7 +432,7 @@ export function SettingsPage(): ReactElement {
           </div>
 
           <div className="field">
-            <label htmlFor="identity-password">Текущий пароль</label>
+            <label htmlFor="identity-password">{t('settings.currentPassword')}</label>
             <input
               autoComplete="current-password"
               id="identity-password"
@@ -440,7 +456,7 @@ export function SettingsPage(): ReactElement {
           {identityNotice !== null && <p className="notice">{identityNotice}</p>}
 
           <button className="button" disabled={isChangingIdentity} type="submit">
-            {isChangingIdentity ? 'Обновляем…' : 'Изменить данные входа'}
+            {isChangingIdentity ? t('common.saving') : t('settings.changeIdentity')}
           </button>
         </form>
       </section>

@@ -1,6 +1,7 @@
 import { useState, type SyntheticEvent, type ReactElement } from 'react';
 import type { PermissionRecord } from '@social-network/contracts';
 import { ErrorBanner } from '../ErrorBanner';
+import { useI18n } from '../../i18n/use-i18n';
 import type { RoleFormValues } from './role-form-types';
 
 interface RoleFormProps {
@@ -24,6 +25,7 @@ export function RoleForm({
   onCancel,
   onSubmit,
 }: RoleFormProps): ReactElement {
+  const { t } = useI18n();
   const [name, setName] = useState<string>(initial.name);
   const [code, setCode] = useState<string>(initial.code);
   const [description, setDescription] = useState<string>(initial.description);
@@ -63,7 +65,7 @@ export function RoleForm({
     >
       <div className="field-row">
         <div className="field">
-          <label htmlFor="role-name">Название</label>
+          <label htmlFor="role-name">{t('role.name')}</label>
           <input
             id="role-name"
             maxLength={80}
@@ -75,7 +77,7 @@ export function RoleForm({
           />
         </div>
         <div className="field">
-          <label htmlFor="role-code">Код</label>
+          <label htmlFor="role-code">{t('role.code')}</label>
           <input
             disabled={codeLocked}
             id="role-code"
@@ -90,7 +92,7 @@ export function RoleForm({
       </div>
 
       <div className="field">
-        <label htmlFor="role-description">Описание</label>
+        <label htmlFor="role-description">{t('role.description')}</label>
         <textarea
           id="role-description"
           maxLength={200}
@@ -103,7 +105,7 @@ export function RoleForm({
       </div>
 
       <fieldset className="permission-fieldset">
-        <legend>Права</legend>
+        <legend>{t('role.permissions')}</legend>
         <div className="permission-grid">
           {permissions.map((permission) => (
             <label className="checkbox-row" key={permission.id}>
@@ -129,7 +131,7 @@ export function RoleForm({
 
       <div className="inline-actions">
         <button className="button" disabled={!canSubmit} type="submit">
-          {isSaving ? 'Сохраняем…' : submitLabel}
+          {isSaving ? t('common.saving') : submitLabel}
         </button>
         <button
           className="button button-secondary"
@@ -137,7 +139,7 @@ export function RoleForm({
           onClick={onCancel}
           type="button"
         >
-          Отмена
+          {t('common.cancel')}
         </button>
       </div>
     </form>

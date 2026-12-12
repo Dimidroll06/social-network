@@ -310,6 +310,50 @@ code {
   cursor: not-allowed;
 }
 
+.sidebar-lang {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0 2px;
+}
+
+.lang-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.lang-switch button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.lang-switch button:hover {
+  color: var(--text);
+}
+
+.lang-switch button.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.auth-lang {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 30;
+}
+
 .sidebar-error {
   padding: 6px;
 }
@@ -1250,6 +1294,14 @@ input:disabled {
   .nav-link svg {
     width: 22px;
     height: 22px;
+  }
+
+  .sidebar-lang .lang-switch {
+    flex-direction: column;
+  }
+
+  .sidebar-lang .lang-switch button {
+    padding: 2px 6px;
   }
 
   .post-card,

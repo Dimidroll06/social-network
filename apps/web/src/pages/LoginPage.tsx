@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getErrorMessage } from '../api/errors';
 import { useAuth } from '../auth/use-auth';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { useI18n } from '../i18n/use-i18n';
 
 function getRedirectPath(state: unknown): string {
   if (typeof state === 'object' && state !== null && 'from' in state) {
@@ -18,6 +20,7 @@ function getRedirectPath(state: unknown): string {
 
 export function LoginPage(): ReactElement {
   const { login } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState<string>('');
@@ -46,13 +49,16 @@ export function LoginPage(): ReactElement {
 
   return (
     <div className="auth-page">
+      <div className="auth-lang">
+        <LanguageSwitcher />
+      </div>
       <div className="auth-card">
         <div className="auth-brand">
           <span className="brand-mark" aria-hidden="true">
             IHC
           </span>
-          <h1>Вход в IHC</h1>
-          <p className="muted">Войдите, чтобы читать ленту и общаться.</p>
+          <h1>{t('auth.loginTitle')}</h1>
+          <p className="muted">{t('auth.loginSubtitle')}</p>
         </div>
 
         {error !== null && (
@@ -71,7 +77,7 @@ export function LoginPage(): ReactElement {
           }}
         >
           <div className="field">
-            <label htmlFor="login-email">Email</label>
+            <label htmlFor="login-email">{t('auth.email')}</label>
             <input
               autoComplete="email"
               id="login-email"
@@ -85,7 +91,7 @@ export function LoginPage(): ReactElement {
           </div>
 
           <div className="field">
-            <label htmlFor="login-password">Пароль</label>
+            <label htmlFor="login-password">{t('auth.password')}</label>
             <input
               autoComplete="current-password"
               id="login-password"
@@ -99,12 +105,12 @@ export function LoginPage(): ReactElement {
           </div>
 
           <button className="button button-block" disabled={isSubmitting} type="submit">
-            {isSubmitting ? 'Входим…' : 'Войти'}
+            {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
           </button>
         </form>
 
         <p className="auth-footer">
-          Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
+          {t('auth.noAccount')} <Link to="/register">{t('auth.registerLink')}</Link>
         </p>
       </div>
     </div>

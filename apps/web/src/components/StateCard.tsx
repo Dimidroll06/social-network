@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useI18n } from '../i18n/use-i18n';
 
 interface EmptyStateProps {
   action?: ReactNode;
@@ -23,6 +24,8 @@ interface ForbiddenStateProps {
 }
 
 export function ForbiddenState({ text, title }: ForbiddenStateProps): ReactElement {
+  const { t } = useI18n();
+
   return (
     <div className="state-card">
       <span className="state-badge">403</span>
@@ -30,7 +33,7 @@ export function ForbiddenState({ text, title }: ForbiddenStateProps): ReactEleme
       <p>{text}</p>
       <div className="state-card-actions">
         <Link className="button button-secondary" to="/">
-          Вернуться в ленту
+          {t('common.backToFeed')}
         </Link>
       </div>
     </div>

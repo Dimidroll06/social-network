@@ -4,7 +4,8 @@ import type { PostView } from '@social-network/contracts';
 import { deletePost, likePost, unlikePost, updatePost } from '../api/client';
 import { getErrorMessage } from '../api/errors';
 import { ErrorBanner } from './ErrorBanner';
-import { formatDateTime, initials } from '../lib/format';
+import { useI18n } from '../i18n/use-i18n';
+import { initials } from '../lib/format';
 
 const MAX_POST_LENGTH = 500;
 
@@ -29,6 +30,7 @@ export function PostCard({
   onUpdated,
   post,
 }: PostCardProps): ReactElement {
+  const { formatDateTime, t } = useI18n();
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [editText, setEditText] = useState<string>(post.text);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -85,7 +87,7 @@ export function PostCard({
       return;
     }
 
-    if (!window.confirm('Удалить пост? Это действие нельзя отменить.')) {
+    if (!window.confirm(t('post.deleteConfirm'))) {
       return;
     }
 
@@ -106,7 +108,7 @@ export function PostCard({
       <Link
         className="post-avatar"
         to={`/profile/${post.author.username}`}
-        aria-label={`Профиль @${post.author.username}`}
+        aria-label={t('post.profileLink', { username: post.author.username })}
       >
         <span className="avatar" aria-hidden="true">
           {initials(post.author.displayName, post.author.username)}
@@ -123,7 +125,7 @@ export function PostCard({
             <time className="post-author-time" dateTime={post.createdAt}>
               · {formatDateTime(post.createdAt)}
             </time>
-            {wasEdited && <span className="post-author-time">· изменён</span>}
+            {wasEdited && <span className="post-author-time">· {t('post.edited')}</span>}
           </Link>
 
           {isOwn && !isEditing && (
@@ -136,7 +138,7 @@ export function PostCard({
                 }}
                 type="button"
               >
-                Изменить
+                {t('common.edit')}
               </button>
               <button
                 className="button button-ghost button-sm button-danger"
@@ -146,7 +148,7 @@ export function PostCard({
                 }}
                 type="button"
               >
-                {isDeleting ? 'Удаляем…' : 'Удалить'}
+                {isDeleting ? t('common.deleting') : t('common.delete')}
               </button>
             </div>
           )}
@@ -175,7 +177,7 @@ export function PostCard({
                   }}
                   type="button"
                 >
-                  Отмена
+                  {t('common.cancel')}
                 </button>
                 <button
                   className="button button-sm"
@@ -185,7 +187,7 @@ export function PostCard({
                   }}
                   type="button"
                 >
-                  {isSaving ? 'Сохраняем…' : 'Сохранить'}
+                  {isSaving ? t('common.saving') : t('common.save')}
                 </button>
               </div>
             </div>
@@ -206,7 +208,7 @@ export function PostCard({
         {!isEditing && (
           <footer className="post-footer">
             <button
-              aria-label={post.likedByMe ? 'Убрать отметку «нравится»' : 'Нравится'}
+              aria-label={post.likedByMe ? t('post.unlike') : t('post.like')}
               aria-pressed={post.likedByMe}
               className={post.likedByMe ? 'like-button is-liked' : 'like-button'}
               disabled={isLiking}

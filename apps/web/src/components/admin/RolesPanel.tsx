@@ -6,11 +6,12 @@ import { ErrorBanner } from '../ErrorBanner';
 import { Loading } from '../Loading';
 import { RoleForm } from './RoleForm';
 import type { RoleFormValues } from './role-form-types';
-import { formatDateTime } from '../../lib/format';
+import { useI18n } from '../../i18n/use-i18n';
 
 type EditorState = { kind: 'create' } | { kind: 'edit'; role: RoleRecord } | null;
 
 export function RolesPanel(): ReactElement {
+  const { formatDateTime, t } = useI18n();
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [permissions, setPermissions] = useState<PermissionRecord[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -117,7 +118,7 @@ export function RolesPanel(): ReactElement {
 
   async function handleDelete(role: RoleRecord): Promise<void> {
     if (role.isSystem) {
-      setActionError('Системную роль удалить нельзя.');
+      setActionError(t('admin.systemRoleDelete'));
 
       return;
     }
@@ -126,7 +127,7 @@ export function RolesPanel(): ReactElement {
       return;
     }
 
-    if (!window.confirm(`Удалить роль «${role.name}»?`)) {
+    if (!window.confirm(t('admin.deleteRoleConfirm', { name: role.name }))) {
       return;
     }
 
@@ -146,7 +147,7 @@ export function RolesPanel(): ReactElement {
   return (
     <section className="card stack">
       <div className="section-heading">
-        <h2>Роли</h2>
+        <h2>{t('admin.roles')}</h2>
         {editor === null && (
           <button
             className="button button-sm"
@@ -156,7 +157,7 @@ export function RolesPanel(): ReactElement {
             }}
             type="button"
           >
-            Новая роль
+            {t('admin.newRole')}
           </button>
         )}
       </div>
@@ -185,7 +186,7 @@ export function RolesPanel(): ReactElement {
           initial={{ code: '', description: '', name: '', permissions: [] }}
           isSaving={isSaving}
           permissions={permissions}
-          submitLabel="Создать роль"
+          submitLabel={t('admin.createRole')}
           onCancel={closeEditor}
           onSubmit={handleCreate}
         />
@@ -204,16 +205,16 @@ export function RolesPanel(): ReactElement {
           isSaving={isSaving}
           key={editor.role.id}
           permissions={permissions}
-          submitLabel="Сохранить роль"
+          submitLabel={t('admin.saveRole')}
           onCancel={closeEditor}
           onSubmit={(values) => handleUpdate(editor.role, values)}
         />
       )}
 
       {isLoading ? (
-        <Loading label="Загружаем роли…" />
+        <Loading label={t('admin.loadingRoles')} />
       ) : roles.length === 0 ? (
-        <p className="muted">Ролей пока нет.</p>
+        <p className="muted">{t('admin.noRoles')}</p>
       ) : (
         <div className="role-list">
           {roles.map((role) => (
@@ -222,10 +223,11 @@ export function RolesPanel(): ReactElement {
                 <div>
                   <h3>
                     {role.name}{' '}
-                    {role.isSystem && <span className="chip chip-muted">Системная</span>}
+                    {role.isSystem && <span className="chip chip-muted">{t('admin.system')}</span>}
                   </h3>
                   <p className="muted">
-                    <code>{role.code}</code> · обновлена {formatDateTime(role.updatedAt)}
+                    <code>{role.code}</code> ·{' '}
+                    {t('admin.roleUpdated', { date: formatDateTime(role.updatedAt) })}
                   </p>
                 </div>
                 <div className="inline-actions">
@@ -237,7 +239,7 @@ export function RolesPanel(): ReactElement {
                     }}
                     type="button"
                   >
-                    Изменить
+                    {t('common.edit')}
                   </button>
                   <button
                     className="button button-ghost button-sm button-danger"
@@ -247,7 +249,7 @@ export function RolesPanel(): ReactElement {
                     }}
                     type="button"
                   >
-                    {deletingId === role.id ? 'Удаляем…' : 'Удалить'}
+                    {deletingId === role.id ? t('common.deleting') : t('common.delete')}
                   </button>
                 </div>
               </div>
@@ -256,7 +258,7 @@ export function RolesPanel(): ReactElement {
 
               <div className="chip-list">
                 {role.permissions.length === 0 ? (
-                  <span className="muted">Нет прав</span>
+                  <span className="muted">{t('admin.noPermissions')}</span>
                 ) : (
                   role.permissions.map((permission) => (
                     <span className="chip" key={permission}>

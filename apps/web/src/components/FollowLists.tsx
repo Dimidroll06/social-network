@@ -4,6 +4,7 @@ import { listFollowers, listFollowing } from '../api/client';
 import { getErrorMessage } from '../api/errors';
 import { ErrorBanner } from './ErrorBanner';
 import { Loading } from './Loading';
+import { useI18n } from '../i18n/use-i18n';
 import { UserCard } from './UserCard';
 
 type FollowTab = 'followers' | 'following';
@@ -19,6 +20,7 @@ export function FollowLists({
   followingCount,
   username,
 }: FollowListsProps): ReactElement {
+  const { t } = useI18n();
   const [tab, setTab] = useState<FollowTab>('followers');
   const [items, setItems] = useState<UserSummary[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -108,7 +110,7 @@ export function FollowLists({
 
   return (
     <section className="follow-lists">
-      <div className="tabs" role="tablist" aria-label="Списки подписок">
+      <div className="tabs" role="tablist" aria-label={t('follows.aria')}>
         <button
           aria-selected={tab === 'followers'}
           className={tab === 'followers' ? 'tab is-active' : 'tab'}
@@ -118,7 +120,7 @@ export function FollowLists({
           role="tab"
           type="button"
         >
-          Подписчики <span className="tab-count">{String(followersCount)}</span>
+          {t('follows.tabFollowers')} <span className="tab-count">{String(followersCount)}</span>
         </button>
         <button
           aria-selected={tab === 'following'}
@@ -129,7 +131,7 @@ export function FollowLists({
           role="tab"
           type="button"
         >
-          Подписки <span className="tab-count">{String(followingCount)}</span>
+          {t('follows.tabFollowing')} <span className="tab-count">{String(followingCount)}</span>
         </button>
       </div>
 
@@ -143,9 +145,9 @@ export function FollowLists({
       )}
 
       {isLoading ? (
-        <Loading label="Загружаем список…" />
+        <Loading label={t('follows.loading')} />
       ) : items.length === 0 ? (
-        <p className="muted">Пока пусто.</p>
+        <p className="muted">{t('follows.empty')}</p>
       ) : (
         <div className="user-list">
           {items.map((item) => (
@@ -164,7 +166,7 @@ export function FollowLists({
             }}
             type="button"
           >
-            {isLoadingMore ? 'Загружаем…' : 'Показать ещё'}
+            {isLoadingMore ? t('common.loadingMore') : t('common.loadMore')}
           </button>
         </div>
       )}

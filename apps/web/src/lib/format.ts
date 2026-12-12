@@ -1,35 +1,69 @@
-const dateTimeFormatter = new Intl.DateTimeFormat('ru-RU', {
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  month: 'short',
-  year: 'numeric',
-});
+import type { Locale } from '../i18n/messages';
 
-const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-});
+const INTL_LOCALES: Record<Locale, string> = {
+  en: 'en-US',
+  ru: 'ru-RU',
+};
 
-export function formatDateTime(value: string): string {
+const dateTimeFormatters = new Map<Locale, Intl.DateTimeFormat>();
+const dateFormatters = new Map<Locale, Intl.DateTimeFormat>();
+
+function getDateTimeFormatter(locale: Locale): Intl.DateTimeFormat {
+  const cached = dateTimeFormatters.get(locale);
+
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const formatter = new Intl.DateTimeFormat(INTL_LOCALES[locale], {
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+
+  dateTimeFormatters.set(locale, formatter);
+
+  return formatter;
+}
+
+function getDateFormatter(locale: Locale): Intl.DateTimeFormat {
+  const cached = dateFormatters.get(locale);
+
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const formatter = new Intl.DateTimeFormat(INTL_LOCALES[locale], {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
+  dateFormatters.set(locale, formatter);
+
+  return formatter;
+}
+
+export function formatDateTime(value: string, locale: Locale = 'ru'): string {
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) {
     return value;
   }
 
-  return dateTimeFormatter.format(date);
+  return getDateTimeFormatter(locale).format(date);
 }
 
-export function formatDate(value: string): string {
+export function formatDate(value: string, locale: Locale = 'ru'): string {
   const date = new Date(`${value}T00:00:00.000Z`);
 
   if (Number.isNaN(date.getTime())) {
     return value;
   }
 
-  return dateFormatter.format(date);
+  return getDateFormatter(locale).format(date);
 }
 
 export function initials(displayName: string | null, username: string): string {
@@ -41,19 +75,4 @@ export function initials(displayName: string | null, username: string): string {
   }
 
   return trimmed.slice(0, 1).toUpperCase();
-}
-
-export function pluralize(count: number, one: string, few: string, many: string): string {
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-
-  if (mod10 === 1 && mod100 !== 11) {
-    return one;
-  }
-
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
-    return few;
-  }
-
-  return many;
 }

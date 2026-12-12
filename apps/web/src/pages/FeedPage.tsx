@@ -3,6 +3,7 @@ import type { PostView } from '@social-network/contracts';
 import { getFeed } from '../api/client';
 import { getErrorMessage } from '../api/errors';
 import { useAuth } from '../auth/use-auth';
+import { useI18n } from '../i18n/use-i18n';
 import { Composer } from '../components/Composer';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { Loading } from '../components/Loading';
@@ -11,6 +12,7 @@ import { EmptyState } from '../components/StateCard';
 
 export function FeedPage(): ReactElement {
   const { user } = useAuth();
+  const { t } = useI18n();
   const [posts, setPosts] = useState<PostView[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -102,7 +104,7 @@ export function FeedPage(): ReactElement {
   return (
     <div className="page">
       <header className="timeline-header">
-        <h1>Лента</h1>
+        <h1>{t('feed.title')}</h1>
       </header>
 
       <Composer onCreated={loadFirstPage} />
@@ -117,22 +119,19 @@ export function FeedPage(): ReactElement {
       )}
 
       {isLoading ? (
-        <Loading label="Загружаем ленту…" />
+        <Loading label={t('feed.loading')} />
       ) : posts.length === 0 && error !== null ? (
         <EmptyState
           text={error}
-          title="Не удалось загрузить ленту"
+          title={t('feed.loadError')}
           action={
             <button className="button button-secondary" onClick={handleRetry} type="button">
-              Повторить
+              {t('common.retry')}
             </button>
           }
         />
       ) : posts.length === 0 ? (
-        <EmptyState
-          text="Опубликуйте первый пост или подпишитесь на кого-нибудь в поиске."
-          title="В ленте пока пусто"
-        />
+        <EmptyState text={t('feed.emptyText')} title={t('feed.emptyTitle')} />
       ) : (
         <div className="post-list">
           {posts.map((post) => (
@@ -157,7 +156,7 @@ export function FeedPage(): ReactElement {
             }}
             type="button"
           >
-            {isLoadingMore ? 'Загружаем…' : 'Показать ещё'}
+            {isLoadingMore ? t('common.loadingMore') : t('common.loadMore')}
           </button>
         </div>
       )}

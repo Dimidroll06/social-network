@@ -4,20 +4,20 @@ import { PROFILE_ERROR_CODES, type PostView, type UserProfile } from '@social-ne
 import { followUser, getProfile, getUserPosts, unfollowUser } from '../api/client';
 import { getErrorMessage, isApiCode } from '../api/errors';
 import { useAuth } from '../auth/use-auth';
+import { useI18n } from '../i18n/use-i18n';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { FollowLists } from '../components/FollowLists';
 import { Loading } from '../components/Loading';
 import { PostCard } from '../components/PostCard';
 import { EmptyState } from '../components/StateCard';
-import { formatDate, initials, pluralize } from '../lib/format';
+import { initials } from '../lib/format';
 
 export function ProfilePage(): ReactElement {
+  const { t } = useI18n();
   const { username } = useParams<{ username: string }>();
 
   if (username === undefined) {
-    return (
-      <EmptyState text="В адресе не указан username пользователя." title="Пользователь не найден" />
-    );
+    return <EmptyState text={t('profile.missingUsername')} title={t('profile.notFound')} />;
   }
 
   return <ProfileView key={username} username={username} />;
@@ -29,6 +29,7 @@ interface ProfileViewProps {
 
 function ProfileView({ username }: ProfileViewProps): ReactElement {
   const { user } = useAuth();
+  const { formatDate, t, tp } = useI18n();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isHidden, setIsHidden] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -209,17 +210,17 @@ function ProfileView({ username }: ProfileViewProps): ReactElement {
   }
 
   if (isLoading) {
-    return <Loading label="Загружаем профиль…" />;
+    return <Loading label={t('profile.loading')} />;
   }
 
   if (isHidden) {
     return (
       <EmptyState
-        text={`@${username} ограничил доступ к профилю. Публикации и списки подписок видны только друзьям.`}
-        title="Профиль скрыт"
+        text={t('profile.hiddenText', { username })}
+        title={t('profile.hiddenTitle')}
         action={
           <Link className="button button-secondary" to="/search">
-            Найти других пользователей
+            {t('profile.findOthers')}
           </Link>
         }
       />
@@ -230,7 +231,7 @@ function ProfileView({ username }: ProfileViewProps): ReactElement {
     return (
       <EmptyState
         text={error}
-        title="Не удалось открыть профиль"
+        title={t('profile.loadError')}
         action={
           <button
             className="button button-secondary"
@@ -239,7 +240,7 @@ function ProfileView({ username }: ProfileViewProps): ReactElement {
             }}
             type="button"
           >
-            Повторить
+            {t('common.retry')}
           </button>
         }
       />
@@ -261,7 +262,7 @@ function ProfileView({ username }: ProfileViewProps): ReactElement {
   return (
     <div className="page">
       <header className="timeline-header">
-        <h1>Профиль</h1>
+        <h1>{t('profile.title')}</h1>
       </header>
 
       <section className="profile-card">
@@ -272,33 +273,29 @@ function ProfileView({ username }: ProfileViewProps): ReactElement {
         <div className="profile-main">
           <div className="profile-title">
             <h1>{displayName ?? `@${profile.username}`}</h1>
-            {profile.isPrivate && <span className="chip">Закрытый профиль</span>}
-            {displayName === null && <span className="chip chip-muted">Имя скрыто</span>}
+            {profile.isPrivate && <span className="chip">{t('common.privateProfile')}</span>}
+            {displayName === null && (
+              <span className="chip chip-muted">{t('profile.nameHidden')}</span>
+            )}
           </div>
           <p className="muted profile-username">@{profile.username}</p>
 
           {profile.bio !== null && <p className="profile-bio">{profile.bio}</p>}
           {profile.birthday !== null && (
-            <p className="muted">День рождения: {formatDate(profile.birthday)}</p>
+            <p className="muted">{t('profile.birthday', { date: formatDate(profile.birthday) })}</p>
           )}
 
           {showFollowLists && (
             <div className="profile-counts">
-              <span>
-                <strong>{String(followersCount)}</strong>{' '}
-                {pluralize(followersCount, 'подписчик', 'подписчика', 'подписчиков')}
-              </span>
-              <span>
-                <strong>{String(followingCount)}</strong>{' '}
-                {pluralize(followingCount, 'подписка', 'подписки', 'подписок')}
-              </span>
+              <span>{tp('common.followers', followersCount)}</span>
+              <span>{tp('common.following', followingCount)}</span>
             </div>
           )}
 
           <div className="profile-actions">
             {profile.isSelf ? (
               <Link className="button button-secondary" to="/settings">
-                Редактировать профиль
+                {t('profile.edit')}
               </Link>
             ) : (
               <button
@@ -309,7 +306,11 @@ function ProfileView({ username }: ProfileViewProps): ReactElement {
                 }}
                 type="button"
               >
-                {isFollowBusy ? 'Подождите…' : profile.isFollowing ? 'Отписаться' : 'Подписаться'}
+                {isFollowBusy
+                  ? t('common.busy')
+                  : profile.isFollowing
+                    ? t('common.unfollow')
+                    : t('common.follow')}
               </button>
             )}
           </div>
@@ -333,21 +334,16 @@ function ProfileView({ username }: ProfileViewProps): ReactElement {
           username={profile.username}
         />
       ) : (
-        <p className="card muted profile-note">
-          Списки подписчиков скрыты настройками приватности.
-        </p>
+        <p className="card muted profile-note">{t('profile.listsHidden')}</p>
       )}
 
       <section className="profile-posts">
         <div className="section-heading">
-          <h2>Публикации</h2>
+          <h2>{t('profile.posts')}</h2>
         </div>
 
         {!profile.canViewPosts ? (
-          <EmptyState
-            text="Публикации доступны только владельцу профиля и друзьям."
-            title="Публикации скрыты"
-          />
+          <EmptyState text={t('profile.postsHiddenText')} title={t('profile.postsHiddenTitle')} />
         ) : (
           <>
             {postsError !== null && posts.length > 0 && (
@@ -360,23 +356,23 @@ function ProfileView({ username }: ProfileViewProps): ReactElement {
             )}
 
             {isPostsLoading ? (
-              <Loading label="Загружаем публикации…" />
+              <Loading label={t('profile.postsLoading')} />
             ) : postsError !== null && posts.length === 0 ? (
               <EmptyState
                 text={postsError}
-                title="Не удалось загрузить публикации"
+                title={t('profile.postsLoadError')}
                 action={
                   <button
                     className="button button-secondary"
                     onClick={handleRetryPosts}
                     type="button"
                   >
-                    Повторить
+                    {t('common.retry')}
                   </button>
                 }
               />
             ) : posts.length === 0 ? (
-              <EmptyState text="Пользователь ещё ничего не опубликовал." title="Публикаций нет" />
+              <EmptyState text={t('profile.noPostsText')} title={t('profile.noPostsTitle')} />
             ) : (
               <div className="post-list">
                 {posts.map((post) => (
@@ -401,7 +397,7 @@ function ProfileView({ username }: ProfileViewProps): ReactElement {
                   }}
                   type="button"
                 >
-                  {isPostsLoadingMore ? 'Загружаем…' : 'Показать ещё'}
+                  {isPostsLoadingMore ? t('common.loadingMore') : t('common.loadMore')}
                 </button>
               </div>
             )}

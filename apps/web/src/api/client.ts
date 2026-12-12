@@ -29,6 +29,16 @@ import { API_GATEWAY_URL } from '../config';
 
 const REFRESH_TOKEN_KEY = 'social-network.refresh-token';
 
+const clientMessages = {
+  network: 'Could not reach the server',
+  noDescription: 'The server returned an error without details',
+  sessionExpired: 'Your session has expired. Sign in again.',
+};
+
+export function setClientMessages(next: Partial<typeof clientMessages>): void {
+  Object.assign(clientMessages, next);
+}
+
 type HttpMethod = 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
 
 interface RequestOptions {
@@ -138,7 +148,7 @@ function extractMessage(payload: unknown): string {
     }
   }
 
-  return 'Сервер вернул ошибку без описания';
+  return clientMessages.noDescription;
 }
 
 function statusToCode(statusCode: number): string {
@@ -192,7 +202,7 @@ async function parseRequestBody(response: Response): Promise<unknown> {
 }
 
 function unauthorizedError(): ApiClientError {
-  return new ApiClientError('Сессия истекла. Войдите заново.', 'auth.unauthorized', 401);
+  return new ApiClientError(clientMessages.sessionExpired, 'auth.unauthorized', 401);
 }
 
 async function performRefresh(): Promise<AuthSession> {
@@ -259,7 +269,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       method,
     });
   } catch {
-    throw new ApiClientError('Не удалось связаться с сервером', 'network_error', 0);
+    throw new ApiClientError(clientMessages.network, 'network_error', 0);
   }
 
   if (response.status === 401 && !skipAuth && allowRefresh) {

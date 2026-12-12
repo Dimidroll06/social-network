@@ -5,6 +5,7 @@ import { ErrorBanner } from './ErrorBanner';
 import { followUser, unfollowUser } from '../api/client';
 import { getErrorMessage } from '../api/errors';
 import { useAuth } from '../auth/use-auth';
+import { useI18n } from '../i18n/use-i18n';
 import { initials } from '../lib/format';
 
 interface UserCardProps {
@@ -14,6 +15,7 @@ interface UserCardProps {
 
 export function UserCard({ onChanged, user }: UserCardProps): ReactElement {
   const { user: currentUser } = useAuth();
+  const { t } = useI18n();
   const [followOverride, setFollowOverride] = useState<boolean | null>(null);
   const [isBusy, setIsBusy] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +54,9 @@ export function UserCard({ onChanged, user }: UserCardProps): ReactElement {
         <span className="user-card-text">
           <span className="user-card-name">
             {user.displayName ?? `@${user.username}`}
-            {user.isPrivate && <span className="chip chip-muted">Закрытый профиль</span>}
+            {user.isPrivate && (
+              <span className="chip chip-muted">{t('common.privateProfile')}</span>
+            )}
           </span>
           <span className="muted">@{user.username}</span>
         </span>
@@ -67,7 +71,7 @@ export function UserCard({ onChanged, user }: UserCardProps): ReactElement {
           }}
           type="button"
         >
-          {isBusy ? 'Подождите…' : isFollowing ? 'Отписаться' : 'Подписаться'}
+          {isBusy ? t('common.busy') : isFollowing ? t('common.unfollow') : t('common.follow')}
         </button>
       )}
 

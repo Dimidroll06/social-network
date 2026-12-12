@@ -4,9 +4,10 @@ import { listAudit } from '../../api/client';
 import { getErrorMessage } from '../../api/errors';
 import { ErrorBanner } from '../ErrorBanner';
 import { Loading } from '../Loading';
-import { formatDateTime } from '../../lib/format';
+import { useI18n } from '../../i18n/use-i18n';
 
 export function AuditPanel(): ReactElement {
+  const { formatDateTime, t } = useI18n();
   const [entries, setEntries] = useState<RoleAuditEntry[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -86,7 +87,7 @@ export function AuditPanel(): ReactElement {
   return (
     <section className="card stack">
       <div className="section-heading">
-        <h2>Аудит ролей</h2>
+        <h2>{t('admin.audit')}</h2>
         <button
           className="button button-secondary button-sm"
           disabled={isLoading}
@@ -95,7 +96,7 @@ export function AuditPanel(): ReactElement {
           }}
           type="button"
         >
-          Обновить
+          {t('admin.refresh')}
         </button>
       </div>
 
@@ -109,9 +110,9 @@ export function AuditPanel(): ReactElement {
       )}
 
       {isLoading ? (
-        <Loading label="Загружаем журнал…" />
+        <Loading label={t('admin.loadingAudit')} />
       ) : entries.length === 0 ? (
-        <p className="muted">Записей пока нет.</p>
+        <p className="muted">{t('admin.noEntries')}</p>
       ) : (
         <div className="audit-list">
           {entries.map((entry) => (
@@ -122,11 +123,12 @@ export function AuditPanel(): ReactElement {
                   {entry.targetType} · <code>{entry.targetId}</code>
                 </p>
                 <p className="muted">
-                  Автор: <code>{entry.actorId}</code> · {formatDateTime(entry.createdAt)}
+                  {t('admin.actor')} <code>{entry.actorId}</code> ·{' '}
+                  {formatDateTime(entry.createdAt)}
                 </p>
               </div>
               <details>
-                <summary>Изменения</summary>
+                <summary>{t('admin.changes')}</summary>
                 <pre>{JSON.stringify({ after: entry.after, before: entry.before }, null, 2)}</pre>
               </details>
             </article>
@@ -143,7 +145,7 @@ export function AuditPanel(): ReactElement {
           }}
           type="button"
         >
-          {isLoadingMore ? 'Загружаем…' : 'Показать ещё'}
+          {isLoadingMore ? t('common.loadingMore') : t('common.loadMore')}
         </button>
       )}
     </section>

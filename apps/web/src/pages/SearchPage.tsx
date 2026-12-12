@@ -6,8 +6,10 @@ import { ErrorBanner } from '../components/ErrorBanner';
 import { Loading } from '../components/Loading';
 import { EmptyState } from '../components/StateCard';
 import { UserCard } from '../components/UserCard';
+import { useI18n } from '../i18n/use-i18n';
 
 export function SearchPage(): ReactElement {
+  const { t } = useI18n();
   const [query, setQuery] = useState<string>('');
   const [submittedQuery, setSubmittedQuery] = useState<string>('');
   const [users, setUsers] = useState<UserSummary[]>([]);
@@ -66,7 +68,7 @@ export function SearchPage(): ReactElement {
   return (
     <div className="page">
       <header className="timeline-header">
-        <h1>Поиск</h1>
+        <h1>{t('search.title')}</h1>
       </header>
 
       <form
@@ -76,19 +78,19 @@ export function SearchPage(): ReactElement {
         }}
       >
         <label className="sr-only" htmlFor="search-query">
-          Поисковый запрос
+          {t('search.queryLabel')}
         </label>
         <input
           id="search-query"
           maxLength={64}
-          placeholder="Имя или @username"
+          placeholder={t('search.placeholder')}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
           }}
         />
         <button className="button" disabled={query.trim().length === 0 || isLoading} type="submit">
-          {isLoading ? 'Ищем…' : 'Найти'}
+          {isLoading ? t('search.searching') : t('search.button')}
         </button>
       </form>
 
@@ -102,21 +104,21 @@ export function SearchPage(): ReactElement {
       )}
 
       {isLoading ? (
-        <Loading label="Ищем пользователей…" />
+        <Loading label={t('search.loading')} />
       ) : hasSearched && users.length === 0 && error !== null ? (
         <EmptyState
           text={error}
-          title="Не удалось выполнить поиск"
+          title={t('search.errorTitle')}
           action={
             <button className="button button-secondary" onClick={handleRetry} type="button">
-              Повторить
+              {t('common.retry')}
             </button>
           }
         />
       ) : hasSearched && users.length === 0 ? (
         <EmptyState
-          text={`По запросу «${submittedQuery}» никого не нашли.`}
-          title="Ничего не найдено"
+          text={t('search.emptyText', { query: submittedQuery })}
+          title={t('search.emptyTitle')}
         />
       ) : (
         <div className="user-list">
@@ -136,7 +138,7 @@ export function SearchPage(): ReactElement {
             }}
             type="button"
           >
-            {isLoadingMore ? 'Загружаем…' : 'Показать ещё'}
+            {isLoadingMore ? t('common.loadingMore') : t('common.loadMore')}
           </button>
         </div>
       )}

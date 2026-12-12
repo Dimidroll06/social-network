@@ -3,9 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { getErrorMessage } from '../api/errors';
 import { useAuth } from '../auth/use-auth';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { useI18n } from '../i18n/use-i18n';
 
 export function RegisterPage(): ReactElement {
   const { register } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [email, setEmail] = useState<string>('');
   const [username, setUsername] = useState<string>('');
@@ -34,13 +37,16 @@ export function RegisterPage(): ReactElement {
 
   return (
     <div className="auth-page">
+      <div className="auth-lang">
+        <LanguageSwitcher />
+      </div>
       <div className="auth-card">
         <div className="auth-brand">
           <span className="brand-mark" aria-hidden="true">
             IHC
           </span>
-          <h1>Регистрация в IHC</h1>
-          <p className="muted">Создайте аккаунт, чтобы публиковать посты и подписываться.</p>
+          <h1>{t('auth.registerTitle')}</h1>
+          <p className="muted">{t('auth.registerSubtitle')}</p>
         </div>
 
         {error !== null && (
@@ -59,7 +65,7 @@ export function RegisterPage(): ReactElement {
           }}
         >
           <div className="field">
-            <label htmlFor="register-email">Email</label>
+            <label htmlFor="register-email">{t('auth.email')}</label>
             <input
               autoComplete="email"
               id="register-email"
@@ -73,7 +79,7 @@ export function RegisterPage(): ReactElement {
           </div>
 
           <div className="field">
-            <label htmlFor="register-username">Имя пользователя</label>
+            <label htmlFor="register-username">{t('auth.username')}</label>
             <input
               autoComplete="username"
               id="register-username"
@@ -86,11 +92,11 @@ export function RegisterPage(): ReactElement {
                 setUsername(event.target.value);
               }}
             />
-            <span className="field-hint">3–32 символа: латиница, цифры и подчёркивание.</span>
+            <span className="field-hint">{t('auth.usernameHint')}</span>
           </div>
 
           <div className="field">
-            <label htmlFor="register-password">Пароль</label>
+            <label htmlFor="register-password">{t('auth.password')}</label>
             <input
               autoComplete="new-password"
               id="register-password"
@@ -102,16 +108,16 @@ export function RegisterPage(): ReactElement {
                 setPassword(event.target.value);
               }}
             />
-            <span className="field-hint">Не меньше 8 символов.</span>
+            <span className="field-hint">{t('auth.passwordHint')}</span>
           </div>
 
           <button className="button button-block" disabled={isSubmitting} type="submit">
-            {isSubmitting ? 'Создаём аккаунт…' : 'Зарегистрироваться'}
+            {isSubmitting ? t('auth.creatingAccount') : t('auth.createAccount')}
           </button>
         </form>
 
         <p className="auth-footer">
-          Уже есть аккаунт? <Link to="/login">Войти</Link>
+          {t('auth.haveAccount')} <Link to="/login">{t('auth.signInLink')}</Link>
         </p>
       </div>
     </div>

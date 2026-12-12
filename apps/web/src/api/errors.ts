@@ -1,5 +1,11 @@
 import { ApiClientError } from './client';
 
+let fallbackMessage = 'The request failed. Try again.';
+
+export function setErrorFallback(message: string): void {
+  fallbackMessage = message;
+}
+
 export function getErrorMessage(error: unknown): string {
   if (error instanceof ApiClientError) {
     return error.message;
@@ -9,7 +15,7 @@ export function getErrorMessage(error: unknown): string {
     return error.message;
   }
 
-  return 'Не удалось выполнить запрос. Попробуйте ещё раз.';
+  return fallbackMessage;
 }
 
 export function isApiCode(error: unknown, code: string): boolean {
