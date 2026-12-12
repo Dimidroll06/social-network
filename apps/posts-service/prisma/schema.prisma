@@ -20,6 +20,7 @@ model Post {
 
   likes Like[]
 
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
   @@map("posts")
 }
 
@@ -32,4 +33,26 @@ model Like {
 
   @@id([userId, postId])
   @@map("likes")
+}
+
+model OutboxEvent {
+  id          String    @id @db.Uuid
+  aggregateId String    @map("aggregate_id") @db.Uuid
+  eventType   String    @map("event_type")
+  payload     Json
+  occurredAt  DateTime  @map("occurred_at")
+  publishedAt DateTime? @map("published_at")
+  attempts    Int       @default(0)
+  lastError   String?   @map("last_error")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([publishedAt, createdAt])
+  @@map("outbox_events")
+}
+
+model ProcessedEvent {
+  eventId     String   @id @map("event_id") @db.Uuid
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@map("processed_events")
 }

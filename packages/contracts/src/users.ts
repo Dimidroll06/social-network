@@ -27,8 +27,16 @@ import {
   serviceReadinessResponseSchemaFor,
 } from './common.js';
 import {
+  type CanViewContentRequest,
+  canViewContentRequestSchema,
+  type CanViewContentResponse,
+  canViewContentResponseSchema,
   type ChangeIdentityRequest,
   changeIdentityRequestSchema,
+  type FeedSourcesRequest,
+  feedSourcesRequestSchema,
+  type FeedSourcesResponse,
+  feedSourcesResponseSchema,
   type FollowState,
   followStateSchema,
   type FollowUserRequest,
@@ -41,14 +49,24 @@ import {
   type OwnProfileRequest,
   ownProfileRequestSchema,
   ownProfileSchema,
+  type ReconcileCountersRequest,
+  reconcileCountersRequestSchema,
+  type ReconcileCountersResponse,
+  reconcileCountersResponseSchema,
   type SearchUsersRequest,
   searchUsersRequestSchema,
+  type UpdatePrivacyRequest,
+  updatePrivacyRequestSchema,
   type UpdateProfileRequest,
   updateProfileRequestSchema,
   type UserProfile,
   userProfileSchema,
   type UsersPage,
   usersPageSchema,
+  type UserSummariesRequest,
+  userSummariesRequestSchema,
+  type UserSummariesResponse,
+  userSummariesResponseSchema,
 } from './profiles.js';
 
 /** Nest DI token for the users-service client. */
@@ -61,20 +79,25 @@ export const findUserByIdRequestSchema = z.strictObject({
 export type FindUserByIdRequest = z.infer<typeof findUserByIdRequestSchema>;
 
 export const UsersPatterns = {
+  CanViewContent: 'users.canView.content',
   ChangePassword: 'users.changePassword',
+  FeedSources: 'users.feed.sources',
   Follow: 'users.follow',
   FollowersList: 'users.followers.list',
   FollowingList: 'users.following.list',
   IdentityChange: 'users.identity.change',
   IdentityFindById: 'users.identity.findById',
   Login: 'users.login',
+  MaintenanceReconcileCounters: 'users.maintenance.reconcileCounters',
   Ping: 'users.ping',
+  PrivacyUpdate: 'users.privacy.update',
   ProfileGet: 'users.profile.get',
   ProfileMe: 'users.profile.me',
   ProfileUpdate: 'users.profile.update',
   Readiness: 'users.readiness',
   Register: 'users.register',
   Search: 'users.search',
+  Summaries: 'users.summaries',
   Unfollow: 'users.unfollow',
 } as const;
 
@@ -89,11 +112,22 @@ export interface UsersMessages {
   [UsersPatterns.ProfileGet]: RpcMessage<GetProfileRequest, RpcResult<UserProfile>>;
   [UsersPatterns.ProfileMe]: RpcMessage<OwnProfileRequest, RpcResult<OwnProfile>>;
   [UsersPatterns.ProfileUpdate]: RpcMessage<UpdateProfileRequest, RpcResult<OwnProfile>>;
+  [UsersPatterns.PrivacyUpdate]: RpcMessage<UpdatePrivacyRequest, RpcResult<OwnProfile>>;
   [UsersPatterns.Follow]: RpcMessage<FollowUserRequest, RpcResult<FollowState>>;
   [UsersPatterns.Unfollow]: RpcMessage<FollowUserRequest, RpcResult<FollowState>>;
   [UsersPatterns.FollowersList]: RpcMessage<ListFollowersRequest, RpcResult<UsersPage>>;
   [UsersPatterns.FollowingList]: RpcMessage<ListFollowersRequest, RpcResult<UsersPage>>;
   [UsersPatterns.Search]: RpcMessage<SearchUsersRequest, RpcResult<UsersPage>>;
+  [UsersPatterns.Summaries]: RpcMessage<UserSummariesRequest, RpcResult<UserSummariesResponse>>;
+  [UsersPatterns.FeedSources]: RpcMessage<FeedSourcesRequest, RpcResult<FeedSourcesResponse>>;
+  [UsersPatterns.CanViewContent]: RpcMessage<
+    CanViewContentRequest,
+    RpcResult<CanViewContentResponse>
+  >;
+  [UsersPatterns.MaintenanceReconcileCounters]: RpcMessage<
+    ReconcileCountersRequest,
+    RpcResult<ReconcileCountersResponse>
+  >;
   [UsersPatterns.Ping]: RpcMessage<ServicePingRequest, ServicePingResponse>;
   [UsersPatterns.Readiness]: RpcMessage<ServicePingRequest, ServiceReadinessResponse>;
 }
@@ -131,6 +165,10 @@ export const usersContract = {
     request: updateProfileRequestSchema,
     response: rpcResultSchema(ownProfileSchema),
   },
+  [UsersPatterns.PrivacyUpdate]: {
+    request: updatePrivacyRequestSchema,
+    response: rpcResultSchema(ownProfileSchema),
+  },
   [UsersPatterns.Follow]: {
     request: followUserRequestSchema,
     response: rpcResultSchema(followStateSchema),
@@ -150,6 +188,22 @@ export const usersContract = {
   [UsersPatterns.Search]: {
     request: searchUsersRequestSchema,
     response: rpcResultSchema(usersPageSchema),
+  },
+  [UsersPatterns.Summaries]: {
+    request: userSummariesRequestSchema,
+    response: rpcResultSchema(userSummariesResponseSchema),
+  },
+  [UsersPatterns.FeedSources]: {
+    request: feedSourcesRequestSchema,
+    response: rpcResultSchema(feedSourcesResponseSchema),
+  },
+  [UsersPatterns.CanViewContent]: {
+    request: canViewContentRequestSchema,
+    response: rpcResultSchema(canViewContentResponseSchema),
+  },
+  [UsersPatterns.MaintenanceReconcileCounters]: {
+    request: reconcileCountersRequestSchema,
+    response: rpcResultSchema(reconcileCountersResponseSchema),
   },
   [UsersPatterns.Ping]: {
     request: servicePingRequestSchema,

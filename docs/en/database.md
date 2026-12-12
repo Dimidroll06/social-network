@@ -33,19 +33,31 @@ erDiagram
         uuidv7 role_id PK, FK
         uuidv7 permission_id PK, FK
     }
+    ROLE_AUDIT {
+        uuidv7 id PK
+        uuidv7 actor_id
+        string action
+        string target_type
+        string target_id
+        jsonb before
+        jsonb after
+        timestamp created_at
+    }
 ```
 
 `user_roles.user_id` is a user UUID from the `users` database, without a foreign key. The application keeps referential integrity: users-service calls `auth.removeUser` when an identity is deleted.
 
 `roles` are permission bundles. The seed creates two system roles: `user` and `admin`. `admin` gets every permission, `user` gets everything except `admin:manage`. The code checks permissions from the JWT, never a role code.
 
-Migration: `apps/auth-service/prisma/migrations/20261207000000_rbac_init`. Schema: `apps/auth-service/prisma/schema.prisma`.
+`role_audit` is the RBAC change log. Columns: `actor_id` (who changed it, a user UUID without an FK), `action` (`role.create`, `role.update`, `role.delete`, `user.roles.set`), `target_type` (`role` or `user`), `target_id` (a role or user UUID), `before` and `after` (JSONB snapshots), and `created_at`. Indexes cover `created_at` and `(target_type, target_id)`. The row is written in the same transaction as the change.
+
+Migrations: `20261207000000_rbac_init` and `20261212000000_role_audit`. Schema: `apps/auth-service/prisma/schema.prisma`.
 
 Refresh sessions and the denylist are not stored in PostgreSQL. They live in Redis with TTL: `auth:refresh:{jti}`, `auth:refresh:user:{userId}`, `auth:refresh:used:{jti}`, `auth:access:denied:{jti}`, `auth:user:revoked-after:{userId}`.
 
 ## users
 
-The `users-service` database. Identity, passwords, profile, and follows.
+The `users-service` database. Identity, passwords, profile, privacy, and follows.
 
 ```mermaid
 erDiagram
@@ -61,6 +73,11 @@ erDiagram
         string display_name
         string bio
         date birthday
+        boolean is_private
+        Audience display_name_visibility
+        Audience bio_visibility
+        Audience birthday_visibility
+        Audience follow_lists_visibility
         int followers_count
         int following_count
         timestamp created_at
@@ -77,17 +94,21 @@ erDiagram
 
 `display_name`, `bio`, and `birthday` are optional profile fields. A birthday must belong to a person aged 13–120. The avatar arrives in M2 together with S3.
 
+Privacy lives in `users`: `is_private` and four audience columns — `display_name_visibility`, `bio_visibility`, `birthday_visibility`, `follow_lists_visibility`. The `Audience` type is an enum of `everyone`, `friends`, and `nobody`. By default the name and bio are public, the birthday is visible to friends, and follow lists are public. `friends` means a mutual follow; the application computes the visibility rules.
+
+Search uses the `pg_trgm` extension and the GIN indexes `users_username_lower_trgm_idx` and `users_display_name_trgm_idx` on `username_lower` and `display_name`. Username aliases are intentionally not kept: after a rename the old value is released, and identity is always the `id`.
+
 `follows` stores subscriptions. The composite `(follower_id, following_id)` key prevents duplicates, and a `CHECK` constraint forbids self-follows. Deleting a user cascades to their follows in both directions.
 
 `followers_count` and `following_count` are denormalized counters. Follow and unfollow change the relation and both counters in one transaction. The source of truth is `follows`; counters can be rebuilt from it.
 
 `password_hash` is argon2id. The hash never leaves the service: auth-service receives only `id`, `email`, `username`, and `created_at` through `users.identity.findById`.
 
-The RBAC tables are gone: migration `20261207000000_drop_rbac` removed `roles`, `permissions`, `role_permissions`, and `user_roles`. Migration `20261208000000_profiles_follows` added the profile, `username_lower`, counters, and `follows`. Schema: `apps/users-service/prisma/schema.prisma`.
+The RBAC tables are gone: migration `20261207000000_drop_rbac` removed `roles`, `permissions`, `role_permissions`, and `user_roles`. Migration `20261208000000_profiles_follows` added the profile, `username_lower`, counters, and `follows`. Migration `20261212000000_privacy_visibility` added the `Audience` enum, the privacy columns, `pg_trgm`, and the GIN indexes. Schema: `apps/users-service/prisma/schema.prisma`.
 
 ## posts
 
-The `posts-service` database.
+The `posts-service` database. Posts, likes, the feed, and outbox tables.
 
 ```mermaid
 erDiagram
@@ -116,15 +137,34 @@ erDiagram
         uuidv7 post_id PK, FK
         timestamp created_at
     }
+    OUTBOX_EVENT {
+        uuidv7 id PK
+        uuidv7 aggregate_id
+        string event_type
+        jsonb payload
+        timestamp occurred_at
+        timestamp published_at
+        int attempts
+        string last_error
+        timestamp created_at
+    }
+    PROCESSED_EVENT {
+        uuidv7 event_id PK
+        timestamp processed_at
+    }
 ```
 
 `USER` on the diagram is a logical reference. There is no physical `users` table in the `posts` database. `user_id` is stored as a UUID without a foreign key, so the lines to `USER` show application-level relations.
 
-`like_count` is a denormalized counter. The source of truth is the `likes` table. The counter is planned to update in the same transaction as the like, and to move to outbox and events in M1.
+The feed and the profile timeline read through the `posts_user_id_created_at_id_idx` index on `(user_id, created_at DESC, id DESC)`. It also defines the cursor order: `created_at`, then `id`.
 
-The composite key `(user_id, post_id)` prevents duplicate likes. Deleting a post cascades to its likes.
+`like_count` is a denormalized counter. The source of truth is the `likes` table. A like and an unlike write a `likes` row and an `outbox_events` row in one transaction. A consumer updates the counter from the events, so `like_count` converges with `likes` eventually and may lag. `posts.reconcileLikeCounts` repairs a drift.
 
-Migration: `apps/posts-service/prisma/migrations`. Schema: `apps/posts-service/prisma/schema.prisma`.
+The composite `(user_id, post_id)` key and `skipDuplicates` prevent duplicate likes. Deleting a post cascades to its likes.
+
+`outbox_events` holds an event until publication: `aggregate_id` (post id), `event_type`, `payload` (JSONB), `occurred_at`, `published_at`, `attempts`, and `last_error`. The `(published_at, created_at)` index helps the relay pick unpublished events. `processed_events` stores the `event_id` of handled events and drops redelivery.
+
+Migrations: `20261127081229_init` and `20261212000000_posts_m1`. Schema: `apps/posts-service/prisma/schema.prisma`.
 
 ## Rules
 
@@ -135,7 +175,6 @@ Migration: `apps/posts-service/prisma/migrations`. Schema: `apps/posts-service/p
 
 ## Planned changes
 
-- `users`: account privacy (profile fields, birthday, and follows visibility) and an avatar in M2.
-- `auth`: role-change audit and a role management API.
-- `posts`: media attachments, soft delete, and feed indexes.
-- Outbox and idempotency key tables in service databases.
+- `users`: an avatar in M2.
+- `posts`: media attachments and soft delete.
+- Dedicated idempotency key tables where a resource is created by a client key.

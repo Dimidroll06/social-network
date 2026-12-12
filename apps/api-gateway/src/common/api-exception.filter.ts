@@ -16,6 +16,7 @@ const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const HTTP_CONFLICT = 409;
 const HTTP_UNPROCESSABLE_ENTITY = 422;
+const HTTP_TOO_MANY_REQUESTS = 429;
 const HTTP_INTERNAL_SERVER_ERROR = 500;
 const HTTP_SERVICE_UNAVAILABLE = 503;
 
@@ -43,6 +44,8 @@ function defaultCodeForStatus(status: number): ApiErrorCode {
       return 'conflict';
     case HTTP_UNPROCESSABLE_ENTITY:
       return 'validation_error';
+    case HTTP_TOO_MANY_REQUESTS:
+      return 'too_many_requests';
     case HTTP_SERVICE_UNAVAILABLE:
       return 'service_unavailable';
     default:

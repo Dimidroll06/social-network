@@ -22,6 +22,7 @@ const config: Config = {
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   rootDir: '.',
+  setupFilesAfterEnv: ['<rootDir>/test/setup-nest-logs.ts'],
   testEnvironment: 'node',
   testRegex: String.raw`.*\.spec\.ts$`,
   transform: {

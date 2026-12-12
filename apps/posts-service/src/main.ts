@@ -26,7 +26,7 @@ async function bootstrap(): Promise<void> {
     transport: Transport.RMQ,
   };
 
-  app.connectMicroservice<MicroserviceOptions>(microserviceOptions);
+  app.connectMicroservice<MicroserviceOptions>(microserviceOptions, { inheritAppConfig: true });
 
   app.enableShutdownHooks();
   await app.startAllMicroservices();

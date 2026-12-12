@@ -84,6 +84,9 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTS_DB_USER}:${POSTS_DB_PASSWORD}@posts-db:5432/posts
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      OUTBOX_BATCH_SIZE: ${OUTBOX_BATCH_SIZE:-50}
+      OUTBOX_MAX_ATTEMPTS: ${OUTBOX_MAX_ATTEMPTS:-10}
+      OUTBOX_POLL_INTERVAL_MS: ${OUTBOX_POLL_INTERVAL_MS:-1000}
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
     networks:
       - backend
@@ -100,12 +103,17 @@ services:
       redis:
         condition: service_healthy
     environment:
+      AUTH_RATE_LIMIT_LIMIT: ${AUTH_RATE_LIMIT_LIMIT:-10}
+      AUTH_RATE_LIMIT_TTL_MS: ${AUTH_RATE_LIMIT_TTL_MS:-60000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-social-network-api}
       JWT_ISSUER: ${JWT_ISSUER:-social-network}
       JWT_KEY_ID: ${JWT_KEY_ID:-dev}
       JWT_PUBLIC_KEY_BASE64: ${JWT_PUBLIC_KEY_BASE64}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      RATE_LIMIT_LIMIT: ${RATE_LIMIT_LIMIT:-100}
+      RATE_LIMIT_TTL_MS: ${RATE_LIMIT_TTL_MS:-60000}
       REDIS_URL: redis://redis:6379
     networks:
       - backend

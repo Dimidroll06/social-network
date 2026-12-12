@@ -24,6 +24,8 @@ import {
   PERMISSIONS,
   type SearchUsersQuery,
   searchUsersQuerySchema,
+  type UpdatePrivacyBody,
+  updatePrivacyBodySchema,
   type UpdateProfileBody,
   updateProfileBodySchema,
   usernameParamSchema,
@@ -64,6 +66,15 @@ export class UsersController {
     @Body({ schema: updateProfileBodySchema }) body: UpdateProfileBody,
   ): Promise<OwnProfile> {
     return this.users.updateProfile({ ...body, auth: authContext(user) });
+  }
+
+  @Patch('me/privacy')
+  @RequirePermissions(PERMISSIONS.ProfileWrite)
+  updatePrivacy(
+    @CurrentUser() user: AccessTokenClaims,
+    @Body({ schema: updatePrivacyBodySchema }) body: UpdatePrivacyBody,
+  ): Promise<OwnProfile> {
+    return this.users.updatePrivacy({ ...body, auth: authContext(user) });
   }
 
   @Patch('me/identity')

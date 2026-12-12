@@ -10,13 +10,18 @@ const targetId = '019a8f5c-0000-7000-8000-000000000002';
 
 const target: UserRecord = {
   bio: null,
+  bioVisibility: 'everyone',
   birthday: null,
+  birthdayVisibility: 'friends',
   createdAt: now,
   displayName: null,
+  displayNameVisibility: 'everyone',
   email: 'bob@example.com',
+  followListsVisibility: 'everyone',
   followersCount: 0,
   followingCount: 0,
   id: targetId,
+  isPrivate: false,
   passwordHash: 'password-hash',
   updatedAt: now,
   username: 'bob',

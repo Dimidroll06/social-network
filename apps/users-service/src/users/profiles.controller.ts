@@ -7,6 +7,7 @@ import {
   type OwnProfileRequest,
   type RpcResult,
   type SearchUsersRequest,
+  type UpdatePrivacyRequest,
   type UpdateProfileRequest,
   type UserProfile,
   type UsersPage,
@@ -31,6 +32,11 @@ export class ProfilesController {
   @MessagePattern(UsersPatterns.ProfileUpdate)
   update(input: UpdateProfileRequest): Promise<RpcResult<OwnProfile>> {
     return this.profiles.update(input);
+  }
+
+  @MessagePattern(UsersPatterns.PrivacyUpdate)
+  updatePrivacy(input: UpdatePrivacyRequest): Promise<RpcResult<OwnProfile>> {
+    return this.profiles.updatePrivacy(input);
   }
 
   @MessagePattern(UsersPatterns.FollowersList)

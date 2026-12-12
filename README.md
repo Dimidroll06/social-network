@@ -15,14 +15,15 @@
 
 ## Стек
 
-- `apps/web` — React 19, Vite, nginx.
-- `apps/api-gateway` — NestJS, HTTP и RabbitMQ, единственная внешняя точка входа.
-- `apps/auth-service` — NestJS, Prisma, PostgreSQL, владелец токенов, сессий, RBAC и приватного ключа подписи.
-- `apps/users-service` — NestJS, Prisma, PostgreSQL, владелец identity, паролей и профилей.
-- `apps/posts-service` — NestJS, Prisma, PostgreSQL.
-- `packages/contracts` — общие очереди, RPC-паттерны и типы.
+- `apps/web` — React 19, Vite, nginx. Регистрация, лента, профиль, настройки и админка.
+- `apps/api-gateway` — NestJS, HTTP и RabbitMQ, единственная внешняя точка входа. REST, валидация, OpenAPI, rate limit и CORS.
+- `apps/auth-service` — NestJS, Prisma, PostgreSQL, владелец токенов, сессий, RBAC, аудита и приватного ключа подписи.
+- `apps/users-service` — NestJS, Prisma, PostgreSQL, владелец identity, паролей, профилей и приватности.
+- `apps/posts-service` — NestJS, Prisma, PostgreSQL, посты, лента, лайки и outbox.
+- `packages/contracts` — общие очереди, RPC-паттерны и zod-схемы.
 - `packages/auth` — RS256 JWT и общие ключи Redis.
-- Redis — refresh-сессии и denylist access-токенов.
+- `packages/rpc` — отказоустойчивый RPC-клиент: таймаут, retry и circuit breaker.
+- Redis — refresh-сессии, denylist access-токенов и счётчики rate limit.
 - pnpm workspaces и Turborepo для сборки.
 
 ## Аутентификация
@@ -37,7 +38,13 @@
 
 Маршруты auth: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `POST /api/auth/change-password`, `GET /api/auth/me`.
 
-Профиль и подписки: `GET /api/users/me`, `PATCH /api/users/me`, `PATCH /api/users/me/identity`, `GET /api/users/search?q=`, `GET /api/users/:username`, `GET /api/users/:username/followers`, `GET /api/users/:username/following`, `POST /api/users/:username/follow`, `DELETE /api/users/:username/follow`. Чтение требует `profile:read`, изменение профиля и identity — `profile:write`.
+Профиль и подписки: `GET /api/users/me`, `PATCH /api/users/me`, `PATCH /api/users/me/privacy`, `PATCH /api/users/me/identity`, `GET /api/users/search?q=`, `GET /api/users/:username`, `GET /api/users/:username/followers`, `GET /api/users/:username/following`, `POST /api/users/:username/follow`, `DELETE /api/users/:username/follow`. Чтение требует `profile:read`, изменение профиля, приватности и identity — `profile:write`.
+
+Посты и лента: `POST /api/posts`, `GET /api/posts/:id`, `PATCH /api/posts/:id`, `DELETE /api/posts/:id`, `GET /api/feed?cursor=`, `POST /api/posts/:id/like`, `DELETE /api/posts/:id/like`, `GET /api/users/:username/posts`. Нужны `post:read`, `post:create`, `post:update`, `post:delete` и `post:like`.
+
+Администрирование: `GET/POST /api/admin/roles`, `PATCH/DELETE /api/admin/roles/:roleId`, `GET /api/admin/permissions`, `GET/PUT /api/admin/users/:userId/roles`, `GET /api/admin/audit`, `POST /api/admin/maintenance/reconcile-follow-counters`, `POST /api/admin/maintenance/reconcile-like-counters`. Всё требует `admin:manage`.
+
+OpenAPI собирается из zod-схем и доступен на `/api/docs`, JSON — на `/api/docs-json`.
 
 ## Быстрый старт
 
@@ -47,7 +54,9 @@
 make up
 ```
 
-Web: `http://localhost:8080`. API идёт через тот же nginx по пути `/api`.
+Web: `http://localhost:8080`. API идёт через тот же nginx по пути `/api`, документация — `http://localhost:8080/api/docs`.
+
+`make up` поднимает стек, `make dev` запускает инфраструктуру и приложения в watch-режиме, `make test` гоняет unit-тесты и проверки контрактов.
 
 Проверка состояния API:
 

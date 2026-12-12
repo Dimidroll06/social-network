@@ -7,14 +7,22 @@ import {
   type IssueSessionRequest,
   type RpcResult,
 } from '@social-network/contracts';
-import { firstValueFrom, timeout } from 'rxjs';
+import { ResilientRpcClient } from '@social-network/rpc';
 
 const RPC_TIMEOUT_MS = 5000;
 const SERVICE_UNAVAILABLE_CODE = 'service_unavailable';
 
 @Injectable()
 export class AuthRpcClient {
-  constructor(@Inject(AUTH_SERVICE) private readonly auth: ClientProxy) {}
+  private readonly rpc: ResilientRpcClient;
+
+  constructor(@Inject(AUTH_SERVICE) auth: ClientProxy) {
+    this.rpc = new ResilientRpcClient(auth, {
+      retryAttempts: 0,
+      serviceName: 'auth-service',
+      timeoutMs: RPC_TIMEOUT_MS,
+    });
+  }
 
   issueSession(input: IssueSessionRequest): Promise<RpcResult<AuthSession>> {
     return this.call<AuthSession>(AuthPatterns.IssueSession, input);
@@ -38,9 +46,7 @@ export class AuthRpcClient {
 
   private async call<TData>(pattern: string, input: unknown): Promise<RpcResult<TData>> {
     try {
-      return await firstValueFrom(
-        this.auth.send<RpcResult<TData>>(pattern, input).pipe(timeout(RPC_TIMEOUT_MS)),
-      );
+      return await this.rpc.send<RpcResult<TData>>(pattern, input);
     } catch {
       throw new ServiceUnavailableException({
         code: SERVICE_UNAVAILABLE_CODE,

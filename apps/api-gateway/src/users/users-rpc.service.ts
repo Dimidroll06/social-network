@@ -1,5 +1,4 @@
-/* eslint-disable eslint/init-declarations */
-import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { ClientProxy } from '@nestjs/microservices';
 import {
   type AuthSession,
@@ -10,77 +9,74 @@ import {
   type ListFollowersRequest,
   type OwnProfile,
   type OwnProfileRequest,
-  type RpcResult,
+  QUEUES,
   type SearchUsersRequest,
+  type UpdatePrivacyRequest,
   type UpdateProfileRequest,
   type UserProfile,
   USERS_SERVICE,
   type UsersPage,
   UsersPatterns,
+  type UserSummariesRequest,
+  type UserSummariesResponse,
 } from '@social-network/contracts';
-import { firstValueFrom, timeout } from 'rxjs';
-import { toHttpException } from '../common/rpc-error.mapper';
+import { ResilientRpcClient } from '@social-network/rpc';
+import { callRpc } from '../common/rpc-call';
 
 const RPC_TIMEOUT_MS = 5000;
 
 @Injectable()
 export class UsersRpcService {
-  constructor(@Inject(USERS_SERVICE) private readonly users: ClientProxy) {}
+  private readonly rpc: ResilientRpcClient;
+
+  constructor(@Inject(USERS_SERVICE) client: ClientProxy) {
+    this.rpc = new ResilientRpcClient(client, {
+      serviceName: QUEUES.users,
+      timeoutMs: RPC_TIMEOUT_MS,
+    });
+  }
 
   getProfile(input: GetProfileRequest): Promise<UserProfile> {
-    return this.call<UserProfile>(UsersPatterns.ProfileGet, input);
+    return callRpc<UserProfile>(this.rpc, QUEUES.users, UsersPatterns.ProfileGet, input);
   }
 
   me(input: OwnProfileRequest): Promise<OwnProfile> {
-    return this.call<OwnProfile>(UsersPatterns.ProfileMe, input);
+    return callRpc<OwnProfile>(this.rpc, QUEUES.users, UsersPatterns.ProfileMe, input);
   }
 
   updateProfile(input: UpdateProfileRequest): Promise<OwnProfile> {
-    return this.call<OwnProfile>(UsersPatterns.ProfileUpdate, input);
+    return callRpc<OwnProfile>(this.rpc, QUEUES.users, UsersPatterns.ProfileUpdate, input);
+  }
+
+  updatePrivacy(input: UpdatePrivacyRequest): Promise<OwnProfile> {
+    return callRpc<OwnProfile>(this.rpc, QUEUES.users, UsersPatterns.PrivacyUpdate, input);
   }
 
   changeIdentity(input: ChangeIdentityRequest): Promise<AuthSession> {
-    return this.call<AuthSession>(UsersPatterns.IdentityChange, input);
+    return callRpc<AuthSession>(this.rpc, QUEUES.users, UsersPatterns.IdentityChange, input);
   }
 
   follow(input: FollowUserRequest): Promise<FollowState> {
-    return this.call<FollowState>(UsersPatterns.Follow, input);
+    return callRpc<FollowState>(this.rpc, QUEUES.users, UsersPatterns.Follow, input);
   }
 
   unfollow(input: FollowUserRequest): Promise<FollowState> {
-    return this.call<FollowState>(UsersPatterns.Unfollow, input);
+    return callRpc<FollowState>(this.rpc, QUEUES.users, UsersPatterns.Unfollow, input);
   }
 
   followers(input: ListFollowersRequest): Promise<UsersPage> {
-    return this.call<UsersPage>(UsersPatterns.FollowersList, input);
+    return callRpc<UsersPage>(this.rpc, QUEUES.users, UsersPatterns.FollowersList, input);
   }
 
   following(input: ListFollowersRequest): Promise<UsersPage> {
-    return this.call<UsersPage>(UsersPatterns.FollowingList, input);
+    return callRpc<UsersPage>(this.rpc, QUEUES.users, UsersPatterns.FollowingList, input);
   }
 
   search(input: SearchUsersRequest): Promise<UsersPage> {
-    return this.call<UsersPage>(UsersPatterns.Search, input);
+    return callRpc<UsersPage>(this.rpc, QUEUES.users, UsersPatterns.Search, input);
   }
 
-  private async call<TResult>(pattern: string, input: unknown): Promise<TResult> {
-    let result: RpcResult<TResult>;
-
-    try {
-      result = await firstValueFrom(
-        this.users.send<RpcResult<TResult>>(pattern, input).pipe(timeout(RPC_TIMEOUT_MS)),
-      );
-    } catch {
-      throw new ServiceUnavailableException({
-        code: 'service_unavailable',
-        message: 'users-service is unavailable',
-      });
-    }
-
-    if (!result.ok) {
-      throw toHttpException(result.error);
-    }
-
-    return result.data;
+  summaries(input: UserSummariesRequest): Promise<UserSummariesResponse> {
+    return callRpc<UserSummariesResponse>(this.rpc, QUEUES.users, UsersPatterns.Summaries, input);
   }
 }

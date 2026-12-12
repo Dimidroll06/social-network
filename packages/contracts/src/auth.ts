@@ -193,8 +193,11 @@ export const AUTH_ERROR_CODES = {
   EmailTaken: 'auth.email_taken',
   InvalidCredentials: 'auth.invalid_credentials',
   InvalidToken: 'auth.invalid_token',
+  LastAdmin: 'auth.last_admin',
   PermissionDenied: 'auth.permission_denied',
   RefreshReused: 'auth.refresh_reused',
+  RoleNotFound: 'auth.role_not_found',
+  SystemRole: 'auth.system_role',
   TokenExpired: 'auth.token_expired',
   Unauthorized: 'auth.unauthorized',
   UsernameTaken: 'auth.username_taken',
@@ -203,6 +206,15 @@ export const AUTH_ERROR_CODES = {
 export const USER_ERROR_CODES = {
   FollowSelf: 'users.follow_self',
   NotFound: 'users.not_found',
+} as const;
+
+export const POST_ERROR_CODES = {
+  Forbidden: 'posts.forbidden',
+  NotFound: 'posts.not_found',
+} as const;
+
+export const PROFILE_ERROR_CODES = {
+  Hidden: 'profile.hidden',
 } as const;
 
 export const API_ERROR_CODES = [
@@ -214,14 +226,21 @@ export const API_ERROR_CODES = [
   'conflict',
   'internal_error',
   'service_unavailable',
+  'too_many_requests',
   USER_ERROR_CODES.FollowSelf,
   USER_ERROR_CODES.NotFound,
+  POST_ERROR_CODES.Forbidden,
+  POST_ERROR_CODES.NotFound,
+  PROFILE_ERROR_CODES.Hidden,
   AUTH_ERROR_CODES.CurrentPasswordInvalid,
   AUTH_ERROR_CODES.EmailTaken,
   AUTH_ERROR_CODES.InvalidCredentials,
   AUTH_ERROR_CODES.InvalidToken,
+  AUTH_ERROR_CODES.LastAdmin,
   AUTH_ERROR_CODES.PermissionDenied,
   AUTH_ERROR_CODES.RefreshReused,
+  AUTH_ERROR_CODES.RoleNotFound,
+  AUTH_ERROR_CODES.SystemRole,
   AUTH_ERROR_CODES.TokenExpired,
   AUTH_ERROR_CODES.Unauthorized,
   AUTH_ERROR_CODES.UsernameTaken,
