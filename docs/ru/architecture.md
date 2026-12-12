@@ -10,8 +10,9 @@
 
 Что входит в систему:
 
-- регистрация, аутентификация, профили и подписки;
+- регистрация, аутентификация, профили, приватность и подписки;
 - посты, лайки и лента;
+- администрирование ролей и аудит изменений;
 - HTTP API для браузера;
 - PostgreSQL и RabbitMQ как инфраструктура данных;
 - контейнерная и Kubernetes-эксплуатация.
@@ -87,9 +88,9 @@ flowchart TB
 
     browser["Браузер"] --> web
     web -->|"/api"| gateway
-    gateway -->|"auth.refresh<br/>auth.logout<br/>auth.ping"| mq
-    gateway -->|"users.register<br/>users.login<br/>users.profile.*<br/>users.follow<br/>users.search"| mq
-    gateway -->|"posts.ping<br/>posts.readiness"| mq
+    gateway -->|"auth.refresh<br/>auth.logout<br/>auth.roles.*<br/>auth.audit.list"| mq
+    gateway -->|"users.register<br/>users.login<br/>users.profile.*<br/>users.privacy.update<br/>users.summaries"| mq
+    gateway -->|"posts.*<br/>posts.feed<br/>posts.like<br/>posts.unlike"| mq
     mq --> auth
     mq --> users
     mq --> posts
@@ -98,6 +99,8 @@ flowchart TB
     auth -->|"users.identity.findById"| mq
     users --> usersdb
     posts --> postsdb
+    posts -->|"users.feed.sources<br/>users.canView.content"| mq
+    posts -->|"auth.checkPermission"| mq
     migrator --> authdb
     migrator --> usersdb
     migrator --> postsdb
@@ -107,14 +110,14 @@ flowchart TB
 | --------------- | ---------------------------------------------------------- | -------------------- | -------------------- |
 | `web`           | SPA, статика, прокси `/api`                                | HTTP :8080           | нет                  |
 | `api-gateway`   | единственная внешняя точка API, валидация, auth, агрегация | HTTP :3001, RabbitMQ | нет                  |
-| `auth-service`  | токены, refresh-сессии, denylist, RBAC                     | RabbitMQ, `auth.*`   | PostgreSQL `auth`    |
-| `users-service` | identity, пароли, профили, подписки                        | RabbitMQ, `users.*`  | PostgreSQL `users`   |
-| `posts-service` | посты, лайки, лента                                        | RabbitMQ, `posts.*`  | PostgreSQL `posts`   |
-| `RabbitMQ`      | транспорт RPC и будущих событий                            | AMQP :5672           | очереди              |
-| `Redis`         | refresh-сессии и denylist access-токенов                   | RESP :6379           | ключи с TTL          |
+| `auth-service`  | токены, refresh-сессии, denylist, RBAC, API ролей и аудит  | RabbitMQ, `auth.*`   | PostgreSQL `auth`    |
+| `users-service` | identity, пароли, профили, приватность, подписки           | RabbitMQ, `users.*`  | PostgreSQL `users`   |
+| `posts-service` | посты, лента, лайки, outbox                                | RabbitMQ, `posts.*`  | PostgreSQL `posts`   |
+| `RabbitMQ`      | транспорт RPC и событий                                    | AMQP :5672           | очереди              |
+| `Redis`         | refresh-сессии, denylist и rate limit                      | RESP :6379           | ключи с TTL          |
 | `PostgreSQL`    | хранилище сервисов                                         | SQL :5432            | три независимые базы |
 
-Общий код лежит в `packages/contracts`: имена очередей, RPC-паттерны и типы сообщений. Бизнес-логики и моделей данных там нет. `packages/auth` содержит каркас-независимые подпись и проверку JWT, которыми пользуются auth-service и api-gateway.
+Общий код лежит в `packages/contracts`: имена очередей, RPC-паттерны и типы сообщений. Бизнес-логики и моделей данных там нет. `packages/auth` содержит каркас-независимые подпись и проверку JWT, которыми пользуются auth-service и api-gateway. `packages/rpc` даёт `ResilientRpcClient` с таймаутом, retry и circuit breaker; недоступный сервис он сводит к ошибке `service_unavailable`.
 
 ## 4. Потоки
 
@@ -194,13 +197,87 @@ Refresh-токен живёт 7 дней. Маршрут `POST /auth/refresh` и
 
 При смене пароля users-service обновляет hash и вызывает `auth.revokeUserSessions`. auth-service удаляет refresh-сессии и ставит метку `revoked-after`. Gateway отклоняет access-токены, выпущенные раньше этой метки. Внутренние сервисы могут проверить права через `auth.checkPermission`.
 
-Профиль и подписки обслуживает users-service. `GET /users/:username` отдаёт публичный профиль без email, `GET /users/me` — свой профиль с email. `PATCH /users/me` меняет `display_name`, `bio` и `birthday`. Поиск идёт по `users.search`, списки подписчиков и подписок — по `users.followers.list` и `users.following.list`. Follow и unfollow — идемпотентные операции, которые в одной транзакции меняют `follows` и оба счётчика.
+Администрирование ролей живёт в auth-service. Gateway отдаёт `/admin/roles`, `/admin/permissions`, `/admin/users/:userId/roles` и `/admin/audit`; все маршруты требуют `admin:manage`. Создание, изменение и удаление роли пишут запись в `role_audit` в той же транзакции. Системные роли `user` и `admin` удалять нельзя, снять последнего администратора тоже нельзя. Аудит отдаёт cursor-пагинацию и фильтры по `targetType` и `targetId`.
+
+Профиль и подписки обслуживает users-service. `GET /users/:username` отдаёт публичный профиль без email, `GET /users/me` — свой профиль с email. `PATCH /users/me` меняет `display_name`, `bio` и `birthday`. Поиск идёт по `users.search`, списки подписчиков и подписок — по `users.followers.list` и `users.following.list`. Follow и unfollow — идемпотентные операции, которые в одной транзакции меняют `follows` и оба счётчика. Приватность — отдельная настройка: `PATCH /users/me/privacy` меняет `isPrivate` и аудитории полей, а профиль отдаёт `relationship`, `canViewPosts` и `canViewFollowLists`.
 
 `PATCH /users/me/identity` меняет email и username после проверки текущего пароля. Gateway получает новую пару токенов: users-service отзывает старые сессии через `auth.revokeUserSessions` и выпускает новую через `auth.issueSession`. Старые access-токены перестают работать по метке отзыва, новые содержат актуальные email и username.
 
-### 4.4 Асинхронные события
+### 4.4 Посты, лента и лайки
 
-Лайки и счётчики в M1 планируется перевести на outbox: сервис пишет событие в свою БД в одной транзакции с изменением и публикует его отдельным воркером. Это убирает двойную запись «БД + очередь» и даёт повторную доставку.
+```mermaid
+sequenceDiagram
+    participant B as Браузер
+    participant G as api-gateway
+    participant Q as RabbitMQ
+    participant P as posts-service
+    participant U as users-service
+    participant DB as PostgreSQL posts
+
+    B->>G: GET /api/feed
+    G->>Q: posts.feed
+    Q->>P: deliver
+    P->>P: проверить post:read
+    P->>Q: users.feed.sources
+    Q->>U: deliver
+    U-->>P: userIds
+    P->>DB: SELECT posts ORDER BY created_at DESC, id DESC
+    DB-->>P: page + nextCursor
+    P-->>G: PostPage
+    G->>Q: users.summaries
+    Q->>U: deliver
+    U-->>G: авторы
+    G-->>B: 200 + PostViewPage
+```
+
+`posts-service` хранит посты и лайки. Создание, изменение и удаление проверяют `post:create`, `post:update` и `post:delete`; менять или удалять пост может только автор, иначе `posts.forbidden`. Чтение проверяет `post:read`.
+
+Лента собирается из своих постов и постов подписок. Gateway не знает состав ленты: posts-service спрашивает `users.feed.sources`, добавляет `viewerId` и выбирает посты по `user_id IN (...)`. Приватный автор попадает в источники, только если зритель — его друг. Публикации профиля отдаёт `GET /users/:username/posts`; gateway сначала проверяет `canViewPosts`.
+
+Cursor-пагинация идёт по `(created_at DESC, id DESC)`. Курсор — id последнего поста, ответ несёт `nextCursor`. Страница читается `limit + 1`; лишняя запись только говорит, что есть следующая страница.
+
+Лайк и анлайк идемпотентны. Повторный лайк не создаёт дубль и не меняет счётчик: составной ключ и `skipDuplicates` гасят повтор. `likeCount` в ответе считается по таблице `likes`, а денормализованное поле `posts.like_count` обновляется через outbox и может отставать.
+
+### 4.5 Приватность профиля
+
+Приватность задаётся на пользователя: `isPrivate` и четыре аудитории — `displayNameVisibility`, `bioVisibility`, `birthdayVisibility`, `followListsVisibility`. Значения — `everyone`, `friends`, `nobody`. Настройки меняет `PATCH /users/me/privacy`, владелец читает их в `GET /users/me`.
+
+`friends` — взаимная подписка: зритель подписан на автора и автор на зрителя. Follow остаётся немедленным, заявок нет. Поле `relationship` принимает `self`, `friend`, `follower`, `following`, `none`.
+
+Правила:
+
+- `isPrivate` скрывает посты и поля профиля от всех, кроме владельца и друзей;
+- аудитория поля дополнительно ограничивает `display_name`, `bio` и `birthday`;
+- `followListsVisibility` скрывает списки подписок и оба счётчика;
+- скрытые поля приходят как `null`, скрытые списки дают `profile.hidden`.
+
+Gateway отдаёт `canViewPosts` и `canViewFollowLists`, чтобы клиент не повторял правила. users-service считает подписчиков и подписки, posts-service проверяет доступ к постам через `users.canView.content`. Username-алиасы не ведутся: при смене username старое имя освобождается, identity — это `id`.
+
+### 4.6 Асинхронные события и outbox
+
+```mermaid
+sequenceDiagram
+    participant P as posts-service
+    participant DB as PostgreSQL posts
+    participant R as outbox relay
+    participant Q as RabbitMQ
+    participant C as consumer
+
+    P->>DB: BEGIN
+    P->>DB: INSERT / DELETE likes
+    P->>DB: INSERT outbox_events
+    P->>DB: COMMIT
+    R->>DB: SELECT ... WHERE published_at IS NULL
+    R->>Q: emit post.liked / post.unliked
+    R->>DB: UPDATE outbox_events SET published_at
+    Q->>C: deliver
+    C->>DB: INSERT processed_events (dedup)
+    C->>DB: UPDATE posts SET like_count = like_count ± 1
+```
+
+Лайк пишет `likes` и `outbox_events` одной транзакцией. Отдельный relay раз в `OUTBOX_POLL_INTERVAL_MS` выбирает неопубликованные события батчем, публикует их в очередь `posts-service` и ставит `published_at`. Ошибки копятся в `attempts` и `last_error`; после `OUTBOX_MAX_ATTEMPTS` событие помечается опубликованным и больше не блокирует очередь.
+
+Consumer читает `post.liked` и `post.unliked`, проверяет payload схемой `postLikeEventSchema` и пишет `event_id` в `processed_events` с `skipDuplicates`. Повторная доставка не меняет счётчик. `like_count` — денормализованное поле: оно сходится с `likes` в конечном счёте, а расхождение чинит `posts.reconcileLikeCounts`.
 
 ## 5. Владение данными
 
@@ -211,6 +288,10 @@ Refresh-токен живёт 7 дней. Маршрут `POST /auth/refresh` и
 - Денормализованные счётчики пересчитываются из источника истины.
 - Общие данные передаются через RPC или события, а не через общую таблицу.
 - `users` хранит identity и `password_hash`. `auth` хранит RBAC и `user_roles.user_id` как UUID без FK на users.
+- `auth.role_audit` пишет, кто и что изменил в ролях и назначениях; запись идёт в одной транзакции с изменением.
+- `posts.outbox_events` и `posts.processed_events` обеспечивают надёжную публикацию и дедупликацию событий.
+- `users` хранит настройки приватности. Видимость полей вычисляет приложение, SQL не знает про зрителя.
+- Поиск использует `pg_trgm` и GIN-индексы по `username_lower` и `display_name`.
 - Пароли и токены не пересекают границу сервисов: auth-service не видит `password_hash`, users-service не видит приватный ключ.
 - Refresh-сессии и denylist access-токенов живут в Redis, а не в PostgreSQL. Они короткоживущие, ключи привязаны к id токена и истекают сами.
 
@@ -241,26 +322,30 @@ Refresh-токен живёт 7 дней. Маршрут `POST /auth/refresh` и
 - graceful shutdown в Nest-сервисах;
 - структурные JSON-логи (pino) во всех Nest-сервисах;
 - health и readiness через RabbitMQ и HTTP-пробы `GET /health/live`, `GET /health/ready` у users/posts;
-- durable-очереди и подтверждения (`noAck: false`);
+- durable-очереди и ручные подтверждения (`noAck: false`);
+- `RmqAckInterceptor` из `packages/rpc` подтверждает доставку после успешного handler'а и делает `nack` при ошибке;
 - ограничение prefetch (`prefetchCount: 10`);
+- таймауты, retry и circuit breaker в `packages/rpc`; недоступный сервис сводится к `service_unavailable`;
+- outbox relay и дедупликация событий в posts-service;
+- сверка счётчиков подписок и лайков по запросу администратора;
 - healthcheck-и PostgreSQL и RabbitMQ в Compose.
 
 Запланировано:
 
 - OpenTelemetry: трейсы, метрики, логи, Collector как gateway;
-- таймауты, retry и circuit breaker для RPC;
 - SLO и алерты с `runbook_url`.
 
 ## 8. Безопасность
 
 - Наружу смотрит только web; `backend` — internal network.
 - Секреты приходят из env и не хранятся в Git.
-- Планируется собственный JWT: короткий access, refresh с ротацией.
-- Сейчас: собственный JWT на RS256. Приватный ключ есть только у auth-service, остальные сервисы проверяют токен публичным ключом.
+- Собственный JWT на RS256. Приватный ключ есть только у auth-service, остальные сервисы проверяют токен публичным ключом.
 - Пароли — argon2id. Параметры хеширования подобраны под интерактивный логин.
 - Permissions и роли — в claims. Роли собраны из permissions в БД, код проверяет permissions.
-- Gateway отвечает за CORS, rate limiting и единый формат ошибок.
-- Redis хранит refresh-сессии и denylist. Ключи имеют TTL, при перезапуске Redis активные сессии теряются — это осознанный компромисс для учебного проекта.
+- API администрирования требует `admin:manage`. Системные роли защищены от удаления, последнего администратора снять нельзя, изменения пишутся в `role_audit`.
+- Gateway отвечает за CORS, rate limiting на Redis и единый формат ошибок. Лимит по умолчанию — 100 запросов в минуту, у auth свой лимит; превышение даёт `429 too_many_requests`.
+- OpenAPI собирается из zod-схем. Gateway отдаёт `/docs` (снаружи `/api/docs`), JSON — `/docs-json` (`/api/docs-json`).
+- Redis хранит refresh-сессии, denylist и счётчики rate limit. Ключи имеют TTL, при перезапуске Redis активные сессии теряются — это осознанный компромисс для учебного проекта.
 - В Kubernetes — NetworkPolicy default-deny, PodSecurity restricted, минимальный RBAC.
 
 ## 9. Компромиссы
@@ -269,6 +354,9 @@ Refresh-токен живёт 7 дней. Маршрут `POST /auth/refresh` и
 - Один gateway — простая точка входа и одновременно единая точка отказа. Пока это приемлемо: сервисов мало, нагрузка учебная.
 - Своя БД на сервис усложняет отчётность и консистентность, но фиксирует границы и готовит почву для независимого масштабирования.
 - Монорепо ускоряет изменения контрактов, но со временем потребует дисциплины по владению пакетами.
+- Follow немедленный, поэтому закрытый аккаунт всё равно получает подписчиков без подтверждения. Контент скрыт, но заявок и ручного approve нет.
+- `like_count` обновляется асинхронно и может отставать от `likes`. Это плата за отсутствие двойной записи и за устойчивость к падению RabbitMQ.
+- Username не алиасится: после смены старая ссылка ломается. Зато identity — это `id`, а старое имя освобождается для других.
 - Compose остаётся основным локальным сценарием, Kubernetes — целевым. Расхождение между ними нужно контролировать.
 
 ## 10. Связанные документы
@@ -276,4 +364,5 @@ Refresh-токен живёт 7 дней. Маршрут `POST /auth/refresh` и
 - [ADR](adr/README.md)
 - [Структура монорепо](monorepo.md)
 - [Базы данных](database.md)
+- [Тестирование](testing.md)
 - [Дорожная карта](../../TODO.md)

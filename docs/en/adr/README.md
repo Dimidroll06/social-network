@@ -26,6 +26,10 @@ ADRs record significant architectural decisions and their consequences. The form
 | [0008](0008-testing-strategy.md)         | Unit, contracts, and deferred e2e              | accepted |
 | [0009](0009-extract-auth-service.md)     | Extract auth-service from users-service        | accepted |
 | [0010](0010-profiles-and-follows.md)     | Profiles, follows, and identity changes        | accepted |
+| [0011](0011-posts-feed-and-outbox.md)    | Posts, feed, and the transactional outbox      | accepted |
+| [0012](0012-profile-privacy.md)          | Profile privacy and field visibility           | accepted |
+| [0013](0013-rbac-administration.md)      | RBAC administration and audit                  | accepted |
+| [0014](0014-rpc-resilience.md)           | RPC resilience                                 | accepted |
 
 ## Template
 

@@ -26,6 +26,10 @@ ADR фиксируют значимые архитектурные решени�
 | [0008](0008-testing-strategy.md)         | Unit, контракты и отложенный e2e                 | accepted |
 | [0009](0009-extract-auth-service.md)     | Вынос auth-service из users-service              | accepted |
 | [0010](0010-profiles-and-follows.md)     | Профили, подписки и смена identity               | accepted |
+| [0011](0011-posts-feed-and-outbox.md)    | Посты, лента и transactional outbox              | accepted |
+| [0012](0012-profile-privacy.md)          | Приватность профиля и видимость полей            | accepted |
+| [0013](0013-rbac-administration.md)      | Администрирование RBAC и аудит                   | accepted |
+| [0014](0014-rpc-resilience.md)           | Отказоустойчивость RPC                           | accepted |
 
 ## Шаблон
 

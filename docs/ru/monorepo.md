@@ -14,7 +14,8 @@ social-network/
 │   └── posts-service/        посты и лайки (RPC)
 ├── packages/
 │   ├── auth/                 RS256 JWT, общие ключи Redis
-│   └── contracts/            очереди, RPC-паттерны, общие типы
+│   ├── contracts/            очереди, RPC-паттерны, общие типы
+│   └── rpc/                  таймауты, retry и circuit breaker для RPC
 ├── deploy/
 │   ├── compose/              infra, backend, frontend, networks
 │   └── nginx/                конфиг nginx для web
@@ -36,7 +37,7 @@ social-network/
 
 ### web
 
-- Стек: React 19, Vite, TypeScript, ESLint.
+- Стек: React 19, Vite, TypeScript, react-router, ESLint.
 - Отдаётся nginx. SPA fallback на `index.html`, ассеты кэшируются на год.
 - Запросы к API идут на относительный `/api`, nginx проксирует их в api-gateway.
 - Порт контейнера: `8080`. Наружу публикуется через `WEB_PORT`, по умолчанию `8080`.
@@ -44,8 +45,10 @@ social-network/
 ### api-gateway
 
 - Стек: NestJS, HTTP + RabbitMQ-транспорт, Redis.
-- Единственный сервис, который смотрит наружу. Валидация, auth, rate limiting, агрегация ответов.
+- Единственный сервис, который смотрит наружу. Валидация, auth, rate limiting, CORS, агрегация ответов.
 - Проверяет access-токен публичным ключом и denylist в Redis.
+- Rate limit хранится в Redis. OpenAPI и Swagger UI отдаются по `/docs`, наружу — `/api/docs`.
+- Агрегирует посты с авторами из users-service и обслуживает админские маршруты.
 - Health: `GET /health/services`, `GET /health/ready`.
 - Порт: `3001`. Очередь: `api-gateway`.
 
@@ -53,16 +56,16 @@ social-network/
 
 - Стек: NestJS, Prisma, PostgreSQL `auth`, Redis.
 - Отвечает за выпуск и проверку токенов, refresh-сессии, denylist и RBAC.
-- Очередь: `auth-service`. RPC-паттерны: `auth.issueSession`, `auth.refresh`, `auth.logout`, `auth.revokeUserSessions`, `auth.assignRole`, `auth.removeUser`, `auth.checkPermission`, `auth.ping`, `auth.readiness`.
+- Очередь: `auth-service`. RPC-паттерны: `auth.issueSession`, `auth.refresh`, `auth.logout`, `auth.revokeUserSessions`, `auth.assignRole`, `auth.removeUser`, `auth.checkPermission`, `auth.roles.list`, `auth.roles.create`, `auth.roles.update`, `auth.roles.delete`, `auth.permissions.list`, `auth.userRoles.get`, `auth.userRoles.set`, `auth.audit.list`, `auth.ping`, `auth.readiness`.
 - HTTP health: `GET /health/live`, `GET /health/ready`. Порт: `3004`.
-- Своя БД с ролями и permissions. Единственный владелец приватного ключа подписи. Паролей и email не хранит.
+- Своя БД с ролями, permissions и журналом `role_audit`. Единственный владелец приватного ключа подписи. Паролей и email не хранит.
 - При refresh запрашивает identity у users-service через `users.identity.findById`.
 
 ### users-service
 
 - Стек: NestJS, Prisma, PostgreSQL `users`.
-- Отвечает за identity, пароли, профили и подписки. Регистрация, логин, смена пароля и identity выполняются здесь.
-- Очередь: `users-service`. RPC-паттерны: `users.register`, `users.login`, `users.changePassword`, `users.identity.findById`, `users.identity.change`, `users.profile.get`, `users.profile.me`, `users.profile.update`, `users.follow`, `users.unfollow`, `users.followers.list`, `users.following.list`, `users.search`, `users.ping`, `users.readiness`.
+- Отвечает за identity, пароли, профили, приватность и подписки. Регистрация, логин, смена пароля и identity выполняются здесь.
+- Очередь: `users-service`. RPC-паттерны: `users.register`, `users.login`, `users.changePassword`, `users.identity.findById`, `users.identity.change`, `users.profile.get`, `users.profile.me`, `users.profile.update`, `users.privacy.update`, `users.follow`, `users.unfollow`, `users.followers.list`, `users.following.list`, `users.search`, `users.summaries`, `users.feed.sources`, `users.canView.content`, `users.maintenance.reconcileCounters`, `users.ping`, `users.readiness`.
 - HTTP health: `GET /health/live`, `GET /health/ready`. Порт: `3002`.
 - Своя БД, чужие таблицы не читает. Приватного ключа и Redis у сервиса нет; сессию выпускает auth-service.
 
@@ -70,7 +73,8 @@ social-network/
 
 - Стек: NestJS, Prisma, PostgreSQL `posts`.
 - Отвечает за посты, лайки и ленту.
-- Очередь: `posts-service`. RPC-паттерны: `posts.ping`, `posts.readiness`.
+- Очередь: `posts-service`. RPC-паттерны: `posts.create`, `posts.get`, `posts.update`, `posts.delete`, `posts.feed`, `posts.user.list`, `posts.like`, `posts.unlike`, `posts.reconcileLikeCounts`, `posts.ping`, `posts.readiness`.
+- Лайки пишутся в outbox, счётчик обновляет consumer через `processed_events`.
 - HTTP health: `GET /health/live`, `GET /health/ready`. Порт: `3003`.
 - Своя БД, ссылки на пользователей хранит как UUID без внешнего ключа.
 
@@ -80,11 +84,14 @@ social-network/
 
 - `common.ts`: `QUEUES`, `SERVICE_NAMES`, типы ping/readiness, `RpcMessage`.
 - `auth.ts`: роли, permissions, claims, `AuthPrincipal`/`AuthContext`, коды ошибок, `RpcResult`.
-- `auth-rpc.ts`: `AUTH_SERVICE`, `AuthPatterns`, `AuthMessages`, `authContract`.
+- `auth-rpc.ts`: `AUTH_SERVICE`, `AuthPatterns`, `AuthMessages`, `authContract`, администрирование RBAC и аудит.
+- `profiles.ts`: профиль, приватность, `Audience`, `users.summaries`, `users.feed.sources`, `users.canView.content`.
 - `users.ts`: `USERS_SERVICE`, `UsersPatterns`, `UsersMessages`, `usersContract`.
-- `posts.ts`: `POSTS_SERVICE`, `PostsPatterns`, `PostsMessages`.
+- `posts.ts`: `POSTS_SERVICE`, `PostsPatterns`, `PostsMessages`, `postsContract`, события лайков.
 
 `@social-network/auth` — каркас-независимые подпись и проверка JWT на RS256, `AuthTokenError` и ключи Redis. Пакет не знает про Nest и Prisma.
+
+`@social-network/rpc` — общий клиент RabbitMQ RPC. Добавляет таймаут, retry на транспортные ошибки, circuit breaker и единый `RpcUnavailableError`. Его используют gateway, auth-service, users-service и posts-service.
 
 Правило: меняешь контракт — меняешь пакет и оба конца. Сервисы не импортируют код друг друга.
 

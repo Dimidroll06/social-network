@@ -14,7 +14,8 @@ social-network/
 │   └── posts-service/        posts and likes (RPC)
 ├── packages/
 │   ├── auth/                 RS256 JWT, shared Redis keys
-│   └── contracts/            queues, RPC patterns, shared types
+│   ├── contracts/            queues, RPC patterns, shared types
+│   └── rpc/                  RPC timeouts, retries and circuit breaker
 ├── deploy/
 │   ├── compose/              infra, backend, frontend, networks
 │   └── nginx/                nginx config for web
@@ -36,7 +37,7 @@ social-network/
 
 ### web
 
-- Stack: React 19, Vite, TypeScript, ESLint.
+- Stack: React 19, Vite, TypeScript, react-router, ESLint.
 - Served by nginx. SPA fallback to `index.html`, assets cached for a year.
 - API requests go to the relative `/api` path, nginx proxies them to api-gateway.
 - Container port: `8080`. Published through `WEB_PORT`, default `8080`.
@@ -44,8 +45,10 @@ social-network/
 ### api-gateway
 
 - Stack: NestJS, HTTP plus RabbitMQ transport, Redis.
-- The only service exposed to the outside. Validation, auth, rate limiting, response aggregation.
+- The only service exposed to the outside. Validation, auth, rate limiting, CORS, response aggregation.
 - Verifies access tokens with the public key and the Redis denylist.
+- Rate limiting is stored in Redis. OpenAPI and Swagger UI are served at `/docs`, externally `/api/docs`.
+- Aggregates posts with authors from users-service and serves the admin routes.
 - Health: `GET /health/services`, `GET /health/ready`.
 - Port: `3001`. Queue: `api-gateway`.
 
@@ -53,16 +56,16 @@ social-network/
 
 - Stack: NestJS, Prisma, PostgreSQL `auth`, Redis.
 - Owns token issuance and validation, refresh sessions, the denylist, and RBAC.
-- Queue: `auth-service`. RPC patterns: `auth.issueSession`, `auth.refresh`, `auth.logout`, `auth.revokeUserSessions`, `auth.assignRole`, `auth.removeUser`, `auth.checkPermission`, `auth.ping`, `auth.readiness`.
+- Queue: `auth-service`. RPC patterns: `auth.issueSession`, `auth.refresh`, `auth.logout`, `auth.revokeUserSessions`, `auth.assignRole`, `auth.removeUser`, `auth.checkPermission`, `auth.roles.list`, `auth.roles.create`, `auth.roles.update`, `auth.roles.delete`, `auth.permissions.list`, `auth.userRoles.get`, `auth.userRoles.set`, `auth.audit.list`, `auth.ping`, `auth.readiness`.
 - HTTP health: `GET /health/live`, `GET /health/ready`. Port: `3004`.
-- Owns the RBAC database. The only holder of the signing private key. Stores no passwords and no email.
+- Owns the RBAC database with roles, permissions and the `role_audit` log. The only holder of the signing private key. Stores no passwords and no email.
 - On refresh it asks users-service for identity through `users.identity.findById`.
 
 ### users-service
 
 - Stack: NestJS, Prisma, PostgreSQL `users`.
-- Owns identity, passwords, profiles, and follows. Sign-up, login, password and identity changes run here.
-- Queue: `users-service`. RPC patterns: `users.register`, `users.login`, `users.changePassword`, `users.identity.findById`, `users.identity.change`, `users.profile.get`, `users.profile.me`, `users.profile.update`, `users.follow`, `users.unfollow`, `users.followers.list`, `users.following.list`, `users.search`, `users.ping`, `users.readiness`.
+- Owns identity, passwords, profiles, privacy, and follows. Sign-up, login, password and identity changes run here.
+- Queue: `users-service`. RPC patterns: `users.register`, `users.login`, `users.changePassword`, `users.identity.findById`, `users.identity.change`, `users.profile.get`, `users.profile.me`, `users.profile.update`, `users.privacy.update`, `users.follow`, `users.unfollow`, `users.followers.list`, `users.following.list`, `users.search`, `users.summaries`, `users.feed.sources`, `users.canView.content`, `users.maintenance.reconcileCounters`, `users.ping`, `users.readiness`.
 - HTTP health: `GET /health/live`, `GET /health/ready`. Port: `3002`.
 - Owns its database and never reads other services' tables. It has no private key and no Redis; auth-service issues the session.
 
@@ -70,7 +73,8 @@ social-network/
 
 - Stack: NestJS, Prisma, PostgreSQL `posts`.
 - Owns posts, likes, and the feed.
-- Queue: `posts-service`. RPC patterns: `posts.ping`, `posts.readiness`.
+- Queue: `posts-service`. RPC patterns: `posts.create`, `posts.get`, `posts.update`, `posts.delete`, `posts.feed`, `posts.user.list`, `posts.like`, `posts.unlike`, `posts.reconcileLikeCounts`, `posts.ping`, `posts.readiness`.
+- Likes are written to the outbox; a consumer updates the counter through `processed_events`.
 - HTTP health: `GET /health/live`, `GET /health/ready`. Port: `3003`.
 - Owns its database. User references are stored as UUIDs without foreign keys.
 
@@ -80,11 +84,14 @@ social-network/
 
 - `common.ts`: `QUEUES`, `SERVICE_NAMES`, ping/readiness types, `RpcMessage`.
 - `auth.ts`: roles, permissions, claims, `AuthPrincipal`/`AuthContext`, error codes, `RpcResult`.
-- `auth-rpc.ts`: `AUTH_SERVICE`, `AuthPatterns`, `AuthMessages`, `authContract`.
+- `auth-rpc.ts`: `AUTH_SERVICE`, `AuthPatterns`, `AuthMessages`, `authContract`, RBAC administration and audit.
+- `profiles.ts`: profiles, privacy, `Audience`, `users.summaries`, `users.feed.sources`, `users.canView.content`.
 - `users.ts`: `USERS_SERVICE`, `UsersPatterns`, `UsersMessages`, `usersContract`.
-- `posts.ts`: `POSTS_SERVICE`, `PostsPatterns`, `PostsMessages`.
+- `posts.ts`: `POSTS_SERVICE`, `PostsPatterns`, `PostsMessages`, `postsContract`, like events.
 
 `@social-network/auth` holds framework-agnostic RS256 signing and verification, `AuthTokenError`, and Redis key builders. It knows nothing about Nest or Prisma.
+
+`@social-network/rpc` is the shared RabbitMQ RPC client. It adds a timeout, retries on transport errors, a circuit breaker and a single `RpcUnavailableError`. It is used by the gateway, auth-service, users-service and posts-service.
 
 Rule: change a contract, change the package and both ends. Services do not import each other's code.
 
