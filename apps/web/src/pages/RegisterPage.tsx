@@ -1,0 +1,119 @@
+import { useState, type SyntheticEvent, type ReactElement } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { getErrorMessage } from '../api/errors';
+import { useAuth } from '../auth/use-auth';
+import { ErrorBanner } from '../components/ErrorBanner';
+
+export function RegisterPage(): ReactElement {
+  const { register } = useAuth();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState<string>('');
+  const [username, setUsername] = useState<string>('');
+  const [password, setPassword] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(event: SyntheticEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+
+    if (isSubmitting) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+
+    try {
+      await register({ email: email.trim(), password, username: username.trim() });
+      await navigate('/', { replace: true });
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="auth-page">
+      <div className="auth-card">
+        <div className="auth-brand">
+          <span className="brand-mark" aria-hidden="true">
+            С
+          </span>
+          <h1>Регистрация</h1>
+          <p className="muted">Создайте аккаунт, чтобы публиковать посты и подписываться.</p>
+        </div>
+
+        {error !== null && (
+          <ErrorBanner
+            message={error}
+            onDismiss={() => {
+              setError(null);
+            }}
+          />
+        )}
+
+        <form
+          className="form"
+          onSubmit={(event) => {
+            void handleSubmit(event);
+          }}
+        >
+          <div className="field">
+            <label htmlFor="register-email">Email</label>
+            <input
+              autoComplete="email"
+              id="register-email"
+              required
+              type="email"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+              }}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="register-username">Имя пользователя</label>
+            <input
+              autoComplete="username"
+              id="register-username"
+              maxLength={32}
+              minLength={3}
+              pattern="[A-Za-z0-9_]{3,32}"
+              required
+              value={username}
+              onChange={(event) => {
+                setUsername(event.target.value);
+              }}
+            />
+            <span className="field-hint">3–32 символа: латиница, цифры и подчёркивание.</span>
+          </div>
+
+          <div className="field">
+            <label htmlFor="register-password">Пароль</label>
+            <input
+              autoComplete="new-password"
+              id="register-password"
+              minLength={8}
+              required
+              type="password"
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+              }}
+            />
+            <span className="field-hint">Не меньше 8 символов.</span>
+          </div>
+
+          <button className="button button-block" disabled={isSubmitting} type="submit">
+            {isSubmitting ? 'Создаём аккаунт…' : 'Зарегистрироваться'}
+          </button>
+        </form>
+
+        <p className="auth-footer">
+          Уже есть аккаунт? <Link to="/login">Войти</Link>
+        </p>
+      </div>
+    </div>
+  );
+}
