@@ -1,7 +1,11 @@
-/* eslint-disable eslint/init-declarations, eslint/max-params */
-import { ServiceUnavailableException } from '@nestjs/common';
+/* eslint-disable eslint/init-declarations, eslint/max-params, eslint/max-statements */
+import { GatewayTimeoutException, ServiceUnavailableException } from '@nestjs/common';
 import type { RpcResult } from '@social-network/contracts';
-import { ResilientRpcClient, RpcUnavailableError } from '@social-network/rpc';
+import {
+  ResilientRpcClient,
+  RpcDeadlineExceededError,
+  RpcUnavailableError,
+} from '@social-network/rpc';
 import { toHttpException } from './rpc-error.mapper';
 
 /**
@@ -19,6 +23,13 @@ export async function callRpc<TResult>(
   try {
     result = await client.send<RpcResult<TResult>>(pattern, input);
   } catch (error) {
+    if (error instanceof RpcDeadlineExceededError) {
+      throw new GatewayTimeoutException({
+        code: error.code,
+        message: `${serviceName} deadline exceeded`,
+      });
+    }
+
     if (error instanceof RpcUnavailableError) {
       throw new ServiceUnavailableException({
         code: error.code,

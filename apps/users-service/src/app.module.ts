@@ -1,8 +1,7 @@
 /* eslint-disable import/max-dependencies */
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { APP_INTERCEPTOR } from '@nestjs/core';
-import { RmqAckInterceptor } from '@social-network/rpc';
+import { RpcServerModule } from '@social-network/rpc';
 import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -33,14 +32,9 @@ import { UsersController } from './users.controller';
     }),
     HealthModule,
     PrismaModule,
+    RpcServerModule.forRoot(),
     UsersModule,
   ],
-  providers: [
-    AppService,
-    {
-      provide: APP_INTERCEPTOR,
-      useClass: RmqAckInterceptor,
-    },
-  ],
+  providers: [AppService],
 })
 export class AppModule {}

@@ -20,6 +20,7 @@ describe('envSchema', () => {
       OUTBOX_POLL_INTERVAL_MS: 1000,
       PORT: 3003,
       RABBITMQ_URL: 'amqp://guest:guest@localhost:5672',
+      REDIS_URL: 'redis://localhost:6379',
     });
   });
 
@@ -36,6 +37,7 @@ describe('envSchema', () => {
         OUTBOX_POLL_INTERVAL_MS: '250',
         PORT: '4000',
         RABBITMQ_URL: 'amqp://user:pass@rabbitmq:5672',
+        REDIS_URL: 'redis://localhost:6380',
       }),
     ).toStrictEqual({
       DATABASE_URL: 'postgres://user:pass@localhost:5432/posts',
@@ -46,6 +48,7 @@ describe('envSchema', () => {
       OUTBOX_POLL_INTERVAL_MS: 250,
       PORT: 4000,
       RABBITMQ_URL: 'amqp://user:pass@rabbitmq:5672',
+      REDIS_URL: 'redis://localhost:6380',
     });
   });
 

@@ -11,6 +11,8 @@
     "strict": true,
     "isolatedModules": true,
     "types": ["node", "jest"],
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
     "incremental": true,
     "skipLibCheck": true
   },

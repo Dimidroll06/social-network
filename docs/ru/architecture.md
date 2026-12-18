@@ -114,10 +114,10 @@ flowchart TB
 | `users-service` | identity, пароли, профили, приватность, подписки           | RabbitMQ, `users.*`  | PostgreSQL `users`   |
 | `posts-service` | посты, лента, лайки, outbox                                | RabbitMQ, `posts.*`  | PostgreSQL `posts`   |
 | `RabbitMQ`      | транспорт RPC и событий                                    | AMQP :5672           | очереди              |
-| `Redis`         | refresh-сессии, denylist и rate limit                      | RESP :6379           | ключи с TTL          |
+| `Redis`         | refresh-сессии, denylist, rate limit и RPC-идемпотентность | RESP :6379           | ключи с TTL          |
 | `PostgreSQL`    | хранилище сервисов                                         | SQL :5432            | три независимые базы |
 
-Общий код лежит в `packages/contracts`: имена очередей, RPC-паттерны и типы сообщений. Бизнес-логики и моделей данных там нет. `packages/auth` содержит каркас-независимые подпись и проверку JWT, которыми пользуются auth-service и api-gateway. `packages/rpc` даёт `ResilientRpcClient` с таймаутом, retry и circuit breaker; недоступный сервис он сводит к ошибке `service_unavailable`.
+Общий код лежит в `packages/contracts`: имена очередей, RPC-паттерны и типы сообщений. Бизнес-логики и моделей данных там нет. `packages/auth` содержит каркас-независимые подпись и проверку JWT, которыми пользуются auth-service и api-gateway. `packages/rpc` даёт `ResilientRpcClient` с таймаутом, retry, circuit breaker, дедлайнами и идемпотентностью через Redis; недоступный сервис он сводит к ошибке `service_unavailable`. Сервисы подключают `RpcServerModule.forRoot()` и не настраивают interceptor'ы, pipe и Redis вручную.
 
 ## 4. Потоки
 
@@ -279,6 +279,14 @@ sequenceDiagram
 
 Consumer читает `post.liked` и `post.unliked`, проверяет payload схемой `postLikeEventSchema` и пишет `event_id` в `processed_events` с `skipDuplicates`. Повторная доставка не меняет счётчик. `like_count` — денормализованное поле: оно сходится с `likes` в конечном счёте, а расхождение чинит `posts.reconcileLikeCounts`.
 
+### 4.7 RPC: дедлайны, ретраи и идемпотентность
+
+`ResilientRpcClient` отправляет payload в конверте с `meta: { requestId, deadlineAt, attempt }`. `RpcServerModule` во всех RPC-сервисах глобально подключает `RpcServerInterceptor`, `RpcEnvelopePipe` и `RmqAckInterceptor`: pipe достаёт исходный payload, поэтому контроллеры не знают о конверте, а сообщения без конверта продолжают работать.
+
+Gateway на входе HTTP-запроса выставляет дедлайн через `RpcClientModule` (10 секунд по умолчанию). Клиент наследует его через `AsyncLocalStorage`, ограничивает им каждую попытку и не ждёт паузу перед ретраем, если она не влезает в остаток. Задержка ретрая растёт экспоненциально с equal jitter; число повторов ограничено и на клиенте, и на одном вызове `send`. Истёкший дедлайн даёт `deadline_exceeded` и HTTP `504`.
+
+Один логический `send` генерирует один `requestId` для всех ретраев. Серверный interceptor атомарно занимает ключ `rpc:idempotency:{pattern}:{requestId}` в Redis. Повторный запрос после завершения получает сохранённый результат без вызова handler'а; дубль в процессе получает `request_in_progress`; ошибка handler'а освобождает ключ. Если Redis недоступен, изменяющий запрос не выполняется и возвращает `service_unavailable`. Ключ завершённого запроса живёт сутки, ключ в процессе — минуту. Добавление нового RPC-сервиса требует только импорта `RpcServerModule.forRoot()` и `REDIS_URL`; новый gateway — `RpcClientModule.forRoot()`.
+
 ## 5. Владение данными
 
 - У каждого сервиса своя база и своя Prisma-схема.
@@ -323,9 +331,10 @@ Consumer читает `post.liked` и `post.unliked`, проверяет payload
 - структурные JSON-логи (pino) во всех Nest-сервисах;
 - health и readiness через RabbitMQ и HTTP-пробы `GET /health/live`, `GET /health/ready` у users/posts;
 - durable-очереди и ручные подтверждения (`noAck: false`);
-- `RmqAckInterceptor` из `packages/rpc` подтверждает доставку после успешного handler'а и делает `nack` при ошибке;
+- `RpcServerModule` из `packages/rpc` централизованно подключает ack/nack, распаковку конверта, проброс дедлайна и идемпотентность;
 - ограничение prefetch (`prefetchCount: 10`);
-- таймауты, retry и circuit breaker в `packages/rpc`; недоступный сервис сводится к `service_unavailable`;
+- таймауты, дедлайны, backoff с джиттером, лимит ретраев и circuit breaker в `packages/rpc`; недоступный сервис сводится к `service_unavailable`;
+- ключи идемпотентности RPC в Redis: завершённый повтор получает сохранённый ответ;
 - outbox relay и дедупликация событий в posts-service;
 - сверка счётчиков подписок и лайков по запросу администратора;
 - healthcheck-и PostgreSQL и RabbitMQ в Compose.

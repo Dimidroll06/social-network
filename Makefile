@@ -47,9 +47,10 @@ dev-env: env auth-keys ## Write per-app .env files for local development
 			> apps/auth-service/.env; \
 	fi; \
 	if [ ! -f apps/users-service/.env ]; then \
-		printf 'DATABASE_URL=postgresql://%s:%s@localhost:%s/users\nRABBITMQ_URL=amqp://%s:%s@localhost:%s\n' \
+		printf 'DATABASE_URL=postgresql://%s:%s@localhost:%s/users\nRABBITMQ_URL=amqp://%s:%s@localhost:%s\nREDIS_URL=redis://localhost:%s\n' \
 			"$$USERS_DB_USER" "$$USERS_DB_PASSWORD" "$${USERS_DB_PORT:-5433}" \
 			"$$RABBITMQ_USER" "$$RABBITMQ_PASSWORD" "$${RABBITMQ_PORT:-5672}" \
+			"$${REDIS_PORT:-6379}" \
 			> apps/users-service/.env; \
 	fi; \
 	if [ ! -f apps/api-gateway/.env ]; then \
@@ -61,9 +62,10 @@ dev-env: env auth-keys ## Write per-app .env files for local development
 			> apps/api-gateway/.env; \
 	fi; \
 	if [ ! -f apps/posts-service/.env ]; then \
-		printf 'DATABASE_URL=postgresql://%s:%s@localhost:%s/posts\nRABBITMQ_URL=amqp://%s:%s@localhost:%s\n' \
+		printf 'DATABASE_URL=postgresql://%s:%s@localhost:%s/posts\nRABBITMQ_URL=amqp://%s:%s@localhost:%s\nREDIS_URL=redis://localhost:%s\n' \
 			"$$POSTS_DB_USER" "$$POSTS_DB_PASSWORD" "$${POSTS_DB_PORT:-5434}" \
 			"$$RABBITMQ_USER" "$$RABBITMQ_PASSWORD" "$${RABBITMQ_PORT:-5672}" \
+			"$${REDIS_PORT:-6379}" \
 			> apps/posts-service/.env; \
 	fi; \
 	if [ ! -f apps/web/.env ]; then \

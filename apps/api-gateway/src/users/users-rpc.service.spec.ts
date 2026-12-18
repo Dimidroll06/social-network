@@ -1,4 +1,4 @@
-/* eslint-disable eslint/id-length, unicorn/no-null */
+/* eslint-disable eslint/id-length, eslint/no-magic-numbers, unicorn/no-null */
 import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { ClientProxy } from '@nestjs/microservices';
 import { PERMISSIONS, ROLE_CODES, UsersPatterns } from '@social-network/contracts';
@@ -17,6 +17,12 @@ const auth = {
 
 function createService(send: jest.Mock): UsersRpcService {
   return new UsersRpcService({ send } as unknown as ClientProxy);
+}
+
+function sentPayload(send: jest.Mock): { pattern: unknown; payload: unknown } {
+  const [pattern, envelope] = send.mock.calls[0] as [unknown, { payload: unknown }];
+
+  return { pattern, payload: envelope.payload };
 }
 
 describe('UsersRpcService', () => {
@@ -59,10 +65,9 @@ describe('UsersRpcService', () => {
 
     await service.followers({ auth, limit: 20, username: 'alice' });
 
-    expect(send).toHaveBeenCalledWith(UsersPatterns.FollowersList, {
-      auth,
-      limit: 20,
-      username: 'alice',
+    expect(sentPayload(send)).toStrictEqual({
+      pattern: UsersPatterns.FollowersList,
+      payload: { auth, limit: 20, username: 'alice' },
     });
   });
 
@@ -77,9 +82,12 @@ describe('UsersRpcService', () => {
       viewerId: '019a8f5c-0000-7000-8000-000000000003',
     });
 
-    expect(send).toHaveBeenCalledWith(UsersPatterns.Summaries, {
-      ids: ['019a8f5c-0000-7000-8000-000000000010'],
-      viewerId: '019a8f5c-0000-7000-8000-000000000003',
+    expect(sentPayload(send)).toStrictEqual({
+      pattern: UsersPatterns.Summaries,
+      payload: {
+        ids: ['019a8f5c-0000-7000-8000-000000000010'],
+        viewerId: '019a8f5c-0000-7000-8000-000000000003',
+      },
     });
   });
 });

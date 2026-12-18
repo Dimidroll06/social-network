@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  GatewayTimeoutException,
   HttpException,
   HttpStatus,
   InternalServerErrorException,
@@ -55,6 +56,9 @@ export function toHttpException(error: RpcError): HttpException {
       return new ConflictException(response);
     case 'too_many_requests':
       return new HttpException(response, HttpStatus.TOO_MANY_REQUESTS);
+    case 'deadline_exceeded':
+      return new GatewayTimeoutException(response);
+    case 'request_in_progress':
     case 'service_unavailable':
       return new ServiceUnavailableException(response);
     case 'internal_error':

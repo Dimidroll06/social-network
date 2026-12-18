@@ -1,3 +1,4 @@
+/* eslint-disable eslint/no-magic-numbers */
 import { ServiceUnavailableException } from '@nestjs/common';
 import type { ClientProxy } from '@nestjs/microservices';
 import {
@@ -24,6 +25,12 @@ function client(send: jest.Mock): ClientProxy {
   return { send } as unknown as ClientProxy;
 }
 
+function sentPayload(send: jest.Mock): { pattern: unknown; payload: unknown } {
+  const [pattern, envelope] = send.mock.calls[0] as [unknown, { payload: unknown }];
+
+  return { pattern, payload: envelope.payload };
+}
+
 describe('AdminRpcService', () => {
   it('uses the auth patterns for roles', async () => {
     expect.hasAssertions();
@@ -33,7 +40,7 @@ describe('AdminRpcService', () => {
 
     await service.listRoles({ auth });
 
-    expect(send).toHaveBeenCalledWith(AuthPatterns.RolesList, { auth });
+    expect(sentPayload(send)).toStrictEqual({ pattern: AuthPatterns.RolesList, payload: { auth } });
   });
 
   it('maps usersUpdated to updated for follow counters', async () => {
@@ -43,7 +50,10 @@ describe('AdminRpcService', () => {
     const service = new AdminRpcService(client(jest.fn()), client(send), client(jest.fn()));
 
     await expect(service.reconcileFollowCounters({ auth })).resolves.toStrictEqual({ updated: 4 });
-    expect(send).toHaveBeenCalledWith(UsersPatterns.MaintenanceReconcileCounters, { auth });
+    expect(sentPayload(send)).toStrictEqual({
+      pattern: UsersPatterns.MaintenanceReconcileCounters,
+      payload: { auth },
+    });
   });
 
   it('maps postsUpdated to updated for like counters', async () => {
@@ -53,7 +63,10 @@ describe('AdminRpcService', () => {
     const service = new AdminRpcService(client(jest.fn()), client(jest.fn()), client(send));
 
     await expect(service.reconcileLikeCounters({ auth })).resolves.toStrictEqual({ updated: 7 });
-    expect(send).toHaveBeenCalledWith(PostsPatterns.ReconcileLikeCounts, { auth });
+    expect(sentPayload(send)).toStrictEqual({
+      pattern: PostsPatterns.ReconcileLikeCounts,
+      payload: { auth },
+    });
   });
 
   it('maps an unavailable maintenance service to service_unavailable', async () => {

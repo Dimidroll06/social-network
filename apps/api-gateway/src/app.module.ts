@@ -3,7 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
-import { RmqAckInterceptor } from '@social-network/rpc';
+import { RmqAckInterceptor, RpcClientModule } from '@social-network/rpc';
 import { LoggerModule } from 'nestjs-pino';
 import { AdminModule } from './admin/admin.module';
 import { AppController } from './app.controller';
@@ -44,6 +44,7 @@ import { UsersModule } from './users/users.module';
     PostsModule,
     RateLimitModule,
     RedisModule,
+    RpcClientModule.forRoot(),
     RpcModule,
     UsersModule,
   ],

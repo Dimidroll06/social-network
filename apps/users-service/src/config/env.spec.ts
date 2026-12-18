@@ -17,6 +17,7 @@ describe('envSchema', () => {
       NODE_ENV: 'development',
       PORT: 3002,
       RABBITMQ_URL: 'amqp://guest:guest@localhost:5672',
+      REDIS_URL: 'redis://localhost:6379',
     });
   });
 
@@ -30,6 +31,7 @@ describe('envSchema', () => {
         NODE_ENV: 'test',
         PORT: '4000',
         RABBITMQ_URL: 'amqp://user:pass@rabbitmq:5672',
+        REDIS_URL: 'redis://localhost:6380',
       }),
     ).toStrictEqual({
       DATABASE_URL: 'postgres://user:pass@localhost:5432/users',
@@ -37,6 +39,7 @@ describe('envSchema', () => {
       NODE_ENV: 'test',
       PORT: 4000,
       RABBITMQ_URL: 'amqp://user:pass@rabbitmq:5672',
+      REDIS_URL: 'redis://localhost:6380',
     });
   });
 

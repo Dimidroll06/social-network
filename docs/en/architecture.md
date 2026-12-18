@@ -106,18 +106,18 @@ flowchart TB
     migrator --> postsdb
 ```
 
-| Container       | Responsibility                                         | Interfaces           | Data                        |
-| --------------- | ------------------------------------------------------ | -------------------- | --------------------------- |
-| `web`           | SPA, static files, `/api` proxy                        | HTTP :8080           | none                        |
-| `api-gateway`   | single public API entry, validation, auth, aggregation | HTTP :3001, RabbitMQ | none                        |
-| `auth-service`  | tokens, refresh sessions, denylist, RBAC, admin, audit | RabbitMQ, `auth.*`   | PostgreSQL `auth`           |
-| `users-service` | identity, passwords, profiles, privacy, follows        | RabbitMQ, `users.*`  | PostgreSQL `users`          |
-| `posts-service` | posts, feed, likes, outbox                             | RabbitMQ, `posts.*`  | PostgreSQL `posts`          |
-| `RabbitMQ`      | RPC transport and events                               | AMQP :5672           | queues                      |
-| `Redis`         | refresh sessions, denylist, and rate limit             | RESP :6379           | keys with TTL               |
-| `PostgreSQL`    | service storage                                        | SQL :5432            | three independent databases |
+| Container       | Responsibility                                          | Interfaces           | Data                        |
+| --------------- | ------------------------------------------------------- | -------------------- | --------------------------- |
+| `web`           | SPA, static files, `/api` proxy                         | HTTP :8080           | none                        |
+| `api-gateway`   | single public API entry, validation, auth, aggregation  | HTTP :3001, RabbitMQ | none                        |
+| `auth-service`  | tokens, refresh sessions, denylist, RBAC, admin, audit  | RabbitMQ, `auth.*`   | PostgreSQL `auth`           |
+| `users-service` | identity, passwords, profiles, privacy, follows         | RabbitMQ, `users.*`  | PostgreSQL `users`          |
+| `posts-service` | posts, feed, likes, outbox                              | RabbitMQ, `posts.*`  | PostgreSQL `posts`          |
+| `RabbitMQ`      | RPC transport and events                                | AMQP :5672           | queues                      |
+| `Redis`         | refresh sessions, denylist, rate limit, RPC idempotency | RESP :6379           | keys with TTL               |
+| `PostgreSQL`    | service storage                                         | SQL :5432            | three independent databases |
 
-Shared code lives in `packages/contracts`: queue names, RPC patterns, and message types. It contains no business logic and no data models. `packages/auth` holds framework-agnostic JWT signing and verification shared by auth-service and api-gateway. `packages/rpc` provides `ResilientRpcClient` with a timeout, retry, and a circuit breaker; an unavailable service becomes a `service_unavailable` error.
+Shared code lives in `packages/contracts`: queue names, RPC patterns, and message types. It contains no business logic and no data models. `packages/auth` holds framework-agnostic JWT signing and verification shared by auth-service and api-gateway. `packages/rpc` provides `ResilientRpcClient` with a timeout, retry, circuit breaker, deadlines, and Redis-backed idempotency; an unavailable service becomes a `service_unavailable` error. Services import `RpcServerModule.forRoot()` and do not wire interceptors, pipes, or Redis manually.
 
 ## 4. Flows
 
@@ -279,6 +279,14 @@ A like writes `likes` and `outbox_events` in one transaction. A separate relay p
 
 The consumer reads `post.liked` and `post.unliked`, validates the payload with `postLikeEventSchema`, and inserts `event_id` into `processed_events` with `skipDuplicates`. Redelivery does not change the counter. `like_count` is a denormalized field: it converges with `likes` eventually, and `posts.reconcileLikeCounts` repairs a drift.
 
+### 4.7 RPC: deadlines, retries, and idempotency
+
+`ResilientRpcClient` sends the payload in an envelope with `meta: { requestId, deadlineAt, attempt }`. `RpcServerModule` in every RPC service registers `RpcServerInterceptor`, `RpcEnvelopePipe`, and `RmqAckInterceptor` globally: the pipe extracts the original payload, so controllers stay unaware of the envelope, while raw messages without it still work.
+
+On HTTP entry, the gateway sets a deadline through `RpcClientModule` (10 seconds by default). The client inherits it through `AsyncLocalStorage`, caps every attempt by the remaining time, and skips a retry when its delay would not fit the budget. Retry delay grows exponentially with equal jitter; retries are capped on the client and per `send` call. An expired deadline yields `deadline_exceeded` and HTTP `504`.
+
+One logical `send` generates one `requestId` shared by all retries. The server interceptor atomically takes `rpc:idempotency:{pattern}:{requestId}` in Redis. A repeat after completion receives the saved result without invoking the handler; an in-flight duplicate receives `request_in_progress`; a handler failure releases the key. If Redis is unavailable, a mutating request is not executed and returns `service_unavailable`. A completed key lives for a day, an in-flight key for a minute. Adding an RPC service only needs `RpcServerModule.forRoot()` and `REDIS_URL`; a new gateway needs `RpcClientModule.forRoot()`.
+
 ## 5. Data ownership
 
 - Each service has its own database and its own Prisma schema.
@@ -321,9 +329,10 @@ Already in place:
 - structured JSON logs (pino) in every Nest service;
 - health and readiness over RabbitMQ plus HTTP probes `GET /health/live`, `GET /health/ready` in users/posts;
 - durable queues and manual acknowledgements (`noAck: false`);
-- `RmqAckInterceptor` from `packages/rpc` acknowledges a delivery after a successful handler and nacks it on failure;
+- `RpcServerModule` from `packages/rpc` centrally wires ack/nack, envelope unwrapping, deadline propagation, and idempotency;
 - prefetch limit (`prefetchCount: 10`);
-- timeouts, retries, and a circuit breaker in `packages/rpc`; an unavailable service becomes `service_unavailable`;
+- timeouts, deadlines, backoff with jitter, retry limits, and a circuit breaker in `packages/rpc`; an unavailable service becomes `service_unavailable`;
+- RPC idempotency keys in Redis: a completed repeat receives the saved response;
 - an outbox relay and event deduplication in posts-service;
 - counter reconciliation for follows and likes on admin request;
 - PostgreSQL and RabbitMQ healthchecks in Compose.
